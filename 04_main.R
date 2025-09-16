@@ -11,11 +11,13 @@
 
 library(tidyverse)
 library(lubridate)
+library(ggpubr)
+library(dlnm)
 
 source('00_functions.R')
 
 erfs  <- read_csv("erfs.csv")
-temps <- read_csv("daily_2022.csv")
+temp_df <- read_csv("daily_2022.csv")
 
 get_AN <- function(this_city, this_county, this_state) {
 
@@ -183,7 +185,8 @@ p0 <- ggplot(full_ts_df %>% group_by(city, month) %>% summarize(month_deaths = s
 p1 <- ggplot(full_AN_df %>% pivot_longer(cols = c('AN_obs', 'AN_noUHI'))) +
   theme_classic2() +
   geom_col(aes(x = name, y = value, fill = name)) + 
-  facet_wrap(~city) + xlab(NULL) + ylab('N attributable\nannual deaths') + 
+  geom_text(aes(x = name, y = value*0.90, label = round(value))) + 
+  facet_wrap(~city, scales = 'free_y') + xlab(NULL) + ylab('N attributable\nannual deaths') + 
   theme(strip.background = element_blank())
 
 ##
@@ -206,5 +209,5 @@ p3 <- ggplot(temp_df %>% filter(city %in% c('Boston', 'Phoenix', 'Baton Rouge'))
 
 
 p0 / p3 / p2 / p1
-dev.size()
+
 ggsave("demo1.png", width = 10, height = 6.75, dpi = 600)
