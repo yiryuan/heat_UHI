@@ -1,0 +1,202 @@
+# =============================================================================
+# /////////////////////////////////////////////////////////////////////////////
+#
+# Estimating UHI-changes in temperature-attributable deaths by City
+#
+# ToDos:
+#   - need to make the knots based on a historical dataset, not 1 year
+# 
+# /////////////////////////////////////////////////////////////////////////////
+# =============================================================================
+
+library(tidyverse)
+library(lubridate)
+
+source('00_functions.R')
+
+erfs  <- read_csv("erfs.csv")
+temps <- read_csv("daily_2022.csv")
+
+get_AN <- function(this_city, this_county, this_state) {
+
+  # =============================================================================
+  # /////////////////////////////////////////////////////////////////////////////
+  # (1) GET THE MODEL COEFFICIENTS AND AF 
+  # /////////////////////////////////////////////////////////////////////////////
+  # =============================================================================
+  
+  this_erf  <- erfs %>% filter(city == this_city)
+  plot_erf(this_erf)
+  
+  this_temp <- temps %>% filter(city == this_city)
+  plot_temp(this_temp)
+  
+  # These need to match the Gasp. 2015 manuscript
+  # "specifically, we modelled the exposure-response curve with a quadratic B-spline 
+  # with three internal knots placed at the 10th, 75th, and 90th 
+  # percentiles of location-specific temperature distributions"
+  x_values    <- round(this_erf$temp, 1)
+  x_cen       <- round(unique(this_erf$mmt))
+  x_fun       <- 'bs'
+  x_degree    <- 4
+  # NOTE: the knots are a problem somewhat because they aren't for the range
+  #       that is covered in the ERF. probably will match if the ts is longer
+  #       So, update these knots to be from a longer historical profile
+  x_knots     <- quantile(this_temp$tmean_obs, probs = c(0.10, 0.75, 0.90))
+  x_intercept <- FALSE
+  x_Boundary  <- range(x_values)
+  
+  this_AF <- get_AF(RRfit = this_erf$rr,
+                    x_values = x_values,
+                    x_fun = x_fun,
+                    x_degree = x_degree,
+                    x_cen = x_cen,
+                    x_knots = x_knots,
+                    x_intercept = x_intercept,
+                    x_Boundary = x_Boundary)
+  this_AF
+  
+  # expand inbetween points using linear interpolation
+  library(zoo)
+  expanded_AF <- data.frame(x_values = seq(from = x_Boundary[1],
+                                           to = x_Boundary[2],
+                                           by = 0.1))
+  expanded_AF <- left_join(expanded_AF, this_AF)
+  expanded_AF$AF <- na.approx(expanded_AF$AF)
+  expanded_AF
+  
+  # =============================================================================
+  # /////////////////////////////////////////////////////////////////////////////
+  # (2) Create full time-series with deaths 
+  # /////////////////////////////////////////////////////////////////////////////
+  # =============================================================================
+  
+  # Annual
+  CDC_county_annual_deaths <- read.csv("data/CDC Wonder Mortality 2016.csv",
+                                       colClasses = 'character')
+  
+  CDC_county_annual_deaths <- CDC_county_annual_deaths %>%
+    filter(County.Code == this_county)
+  
+  CDC_county_annual_deaths$Deaths <- as.numeric(CDC_county_annual_deaths$Deaths)
+  
+  # Monthly
+  CDC_cdc_monthly <- read.csv("data/CDC monthly deaths 2023.csv")
+  
+  CDC_cdc_monthly <- CDC_cdc_monthly %>%
+    filter(State == this_state) %>% 
+    pivot_longer(
+      cols = January:December,
+      names_to = "Month",
+      values_to = "Value"
+    ) %>%
+    mutate(Value = as.numeric(gsub(",", "", Value, fixed = T)),
+           month = 1:12)
+  
+  CDC_cdc_monthly$month_weight = CDC_cdc_monthly$Value / sum(CDC_cdc_monthly$Value)
+  
+  # attach to temperature time-series
+  this_temp <- this_temp %>%
+    mutate(month = month(this_temp$date)) %>%
+    group_by(month) %>%
+    mutate(n = n(),
+           day_weight = 1/n)
+  
+  full_df <- left_join(this_temp, CDC_cdc_monthly)
+  full_df$total_deaths = CDC_county_annual_deaths$Deaths
+  full_df$daily_deaths = full_df$total_deaths * 
+    (full_df$day_weight * full_df$month_weight)
+  stopifnot(sum(full_df$daily_deaths) - CDC_county_annual_deaths$Deaths < 0.01)
+  
+  # =============================================================================
+  # /////////////////////////////////////////////////////////////////////////////
+  # (3) Match with AF and calculate AN
+  # /////////////////////////////////////////////////////////////////////////////
+  # =============================================================================
+  
+  get_matched_AF <- function(temp_ts, AF_df, round_lvl = 1) {
+    AF_ts <- vector("numeric", length(temp_ts))
+    rounded_t <- round(temp_ts, round_lvl)
+    for(i in 1:length(temp_ts)) {
+      af_match <- which(abs(AF_df$x_values - rounded_t[i]) < 0.001)
+      if(length(af_match) != 1) {
+        print(rounded_t[i])
+        print(af_match)
+        stop()
+      }
+      AF_ts[i] = AF_df$AF[af_match]
+    }
+    return(AF_ts)
+  }
+  
+  # get full time-series of AF
+  full_df$AF_obs   <- get_matched_AF(full_df$tmean_obs, expanded_AF)
+  full_df$AF_noUHI <- get_matched_AF(full_df$tmean_noUHI, expanded_AF)
+  
+  # get full times-eris of AN
+  full_df$AN_obs   <- full_df$AF_obs * full_df$daily_deaths
+  full_df$AN_noUHI <- full_df$AF_noUHI * full_df$daily_deaths
+  
+  # summarize
+  final_plot_df <- data.frame(
+    city = this_city,
+    AN_obs = sum(full_df$AN_obs),
+    AN_noUHI = sum(full_df$AN_noUHI)
+  )
+  
+  return(final_plot_df)
+
+}
+
+##
+this_city   <- 'Baton Rouge'
+this_county <- '22033'
+this_state  <- 'LOUISIANA'
+x1 <- get_AN(this_city, this_county, this_state)
+
+##
+this_city <- 'Boston'
+this_county <- '25025'
+this_state <- 'MASSACHUSETTS'
+x2 <- get_AN(this_city, this_county, this_state)
+
+##
+this_city   <- 'Phoenix'
+this_county <- '04013'
+this_state  <- 'ARIZONA'
+x3 <- get_AN(this_city, this_county, this_state)
+
+## 
+full_df <- rbind(x1, x2, x3)
+
+library(patchwork)
+
+##
+p1 <- ggplot(full_df %>% pivot_longer(cols = c('AN_obs', 'AN_noUHI'))) +
+  theme_classic2() +
+  geom_col(aes(x = name, y = value, fill = name)) + 
+  facet_wrap(~city) + xlab(NULL) + ylab('N annual deaths') +
+  theme(strip.background = element_blank())
+
+##
+p2 <- ggplot(erfs %>% filter(city %in% c('Boston', 'Phoenix', 'Baton Rouge'))) + theme_classic2() +
+  coord_cartesian(ylim = c(0.8, 2.0)) +
+  geom_hline(yintercept = 1, linetype = '41', color = 'grey') +
+  geom_line(aes(x = temp, y = rr), color = 'blue') + 
+  scale_y_continuous(transform = 'log2', breaks = seq(0.8, 2.0, 0.4)) +
+  facet_wrap(~city) + 
+  theme(strip.background = element_blank())
+
+p3 <- ggplot(temp_df %>% filter(city %in% c('Boston', 'Phoenix', 'Baton Rouge')) %>% 
+                                  pivot_longer(cols = c('tmean_obs', 'tmean_noUHI'))) +
+  theme_classic2() +
+  geom_histogram(aes(x = value, fill = name), 
+                 position = position_dodge2(preserve = 'single')) + 
+  facet_wrap(~city) + 
+  theme(strip.background = element_blank()) +
+  xlab('temp') + ylab('N days per year')
+
+
+p3 / p2 / p1
+dev.size()
+ggsave("demo1.png", width = 8.375, height = 4.72 * 3/2, dpi = 600)

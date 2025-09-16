@@ -77,6 +77,7 @@ getcoef <- function (model, class)
          "use the arguments 'coef' and 'vcov'")
   return(coef)
 }
+
 getvcov <- function (model, class) 
 {
   vcov <- if (any(class %in% c("lm", "glm", "lme", "coxph")) && 
@@ -92,6 +93,7 @@ getvcov <- function (model, class)
          "use the arguments 'coef' and 'vcov'")
   return(vcov)
 }
+
 getlink <- function (model, class, model.link = NULL) 
 {
   if (!is.null(model.link)) 
@@ -212,8 +214,7 @@ seqlag = function (lag, by = 1) {
 lagbasis <- do.call("onebasis", c(list(x = seqlag(lag)), 
                                   attr$arglag))
   
-M <- diag(ncol(basis)/ncol(lagbasis)) %x% (t(rep(1, diff(lag) + 
-                                                   1)) %*% lagbasis)
+M <- diag(ncol(basis)/ncol(lagbasis)) %x% (t(rep(1, diff(lag) + 1)) %*% lagbasis)
 
 newbasis <- do.call("onebasis", c(list(x = at), attr$argvar))
 
