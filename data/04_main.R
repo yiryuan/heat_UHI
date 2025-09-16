@@ -144,7 +144,7 @@ get_AN <- function(this_city, this_county, this_state) {
     AN_noUHI = sum(full_df$AN_noUHI)
   )
   
-  return(final_plot_df)
+  return(list(full_df = full_df, final_plot_df = final_plot_df))
 
 }
 
@@ -167,15 +167,23 @@ this_state  <- 'ARIZONA'
 x3 <- get_AN(this_city, this_county, this_state)
 
 ## 
-full_df <- rbind(x1, x2, x3)
+full_AN_df <- rbind(x1$final_plot_df, x2$final_plot_df, x3$final_plot_df)
+full_ts_df <- rbind(x1$full_df, x2$full_df, x3$full_df)
 
 library(patchwork)
 
 ##
-p1 <- ggplot(full_df %>% pivot_longer(cols = c('AN_obs', 'AN_noUHI'))) +
+p0 <- ggplot(full_ts_df %>% group_by(city, month) %>% summarize(month_deaths = sum(daily_deaths))) +
+  theme_classic2() +
+  geom_col(aes(x = factor(month), y = month_deaths)) + 
+  facet_wrap(~city, scales = 'free_y') + xlab(NULL) + ylab('N annual deaths') + 
+  theme(strip.background = element_blank())
+
+##
+p1 <- ggplot(full_AN_df %>% pivot_longer(cols = c('AN_obs', 'AN_noUHI'))) +
   theme_classic2() +
   geom_col(aes(x = name, y = value, fill = name)) + 
-  facet_wrap(~city) + xlab(NULL) + ylab('N annual deaths') +
+  facet_wrap(~city) + xlab(NULL) + ylab('N attributable\nannual deaths') + 
   theme(strip.background = element_blank())
 
 ##
@@ -197,6 +205,6 @@ p3 <- ggplot(temp_df %>% filter(city %in% c('Boston', 'Phoenix', 'Baton Rouge'))
   xlab('temp') + ylab('N days per year')
 
 
-p3 / p2 / p1
+p0 / p3 / p2 / p1
 dev.size()
-ggsave("demo1.png", width = 8.375, height = 4.72 * 3/2, dpi = 600)
+ggsave("demo1.png", width = 10, height = 6.75, dpi = 600)
