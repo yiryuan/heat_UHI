@@ -178,7 +178,8 @@ library(patchwork)
 p0 <- ggplot(full_ts_df %>% group_by(city, month) %>% summarize(month_deaths = sum(daily_deaths))) +
   theme_classic2() +
   geom_col(aes(x = factor(month), y = month_deaths)) + 
-  facet_wrap(~city, scales = 'free_y') + xlab(NULL) + ylab('N annual deaths') + 
+  facet_wrap(~city, scales = 'free_y') + 
+  xlab(NULL) + ylab('N annual deaths') + 
   theme(strip.background = element_blank())
 
 ##
@@ -186,17 +187,20 @@ p1 <- ggplot(full_AN_df %>% pivot_longer(cols = c('AN_obs', 'AN_noUHI'))) +
   theme_classic2() +
   geom_col(aes(x = name, y = value, fill = name)) + 
   geom_text(aes(x = name, y = value*0.90, label = round(value))) + 
-  facet_wrap(~city, scales = 'free_y') + xlab(NULL) + ylab('N attributable\nannual deaths') + 
+  facet_wrap(~city, scales = 'free_y') + xlab(NULL) + 
+  ylab('N attributable\nannual deaths') + 
   theme(strip.background = element_blank())
 
 ##
-p2 <- ggplot(erfs %>% filter(city %in% c('Boston', 'Phoenix', 'Baton Rouge'))) + theme_classic2() +
+p2 <- ggplot(erfs %>% filter(city %in% c('Boston', 'Phoenix', 'Baton Rouge'))) + 
+  theme_classic2() +
   coord_cartesian(ylim = c(0.8, 2.0)) +
   geom_hline(yintercept = 1, linetype = '41', color = 'grey') +
   geom_line(aes(x = temp, y = rr), color = 'blue') + 
   scale_y_continuous(transform = 'log2', breaks = seq(0.8, 2.0, 0.4)) +
   facet_wrap(~city) + 
-  theme(strip.background = element_blank())
+  theme(strip.background = element_blank()) +
+  ylab("Relative Risk") + xlab("Daily Mean Temperature (degC)")
 
 p3 <- ggplot(temp_df %>% filter(city %in% c('Boston', 'Phoenix', 'Baton Rouge')) %>% 
                                   pivot_longer(cols = c('tmean_obs', 'tmean_noUHI'))) +
@@ -205,9 +209,9 @@ p3 <- ggplot(temp_df %>% filter(city %in% c('Boston', 'Phoenix', 'Baton Rouge'))
                  position = position_dodge2(preserve = 'single')) + 
   facet_wrap(~city) + 
   theme(strip.background = element_blank()) +
-  xlab('temp') + ylab('N days per year')
+  xlab("Daily Mean Temperature (degC)") + ylab('N days per year')
 
 
 p0 / p3 / p2 / p1
 
-ggsave("demo1.png", width = 10, height = 6.75, dpi = 600)
+ggsave("demo1.png", width = 10, height = 8, dpi = 600)
