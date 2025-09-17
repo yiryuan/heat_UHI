@@ -20,19 +20,24 @@ erfs  <- read_csv("erfs.csv")
 temp_df <- read_csv("daily_2022.csv")
 
 get_AN <- function(this_city, this_county, this_state) {
-
-  # =============================================================================
-  # /////////////////////////////////////////////////////////////////////////////
+  
+  # ***********
+  # DEBUG PARAMS
+  # this_city   <- 'Baton Rouge'
+  # this_county <- '22033'
+  # this_state  <- 'LOUISIANA'
+  # ***********
+  
+  # ===========================================================================
+  # ///////////////////////////////////////////////////////////////////////////
   # (1) GET THE MODEL COEFFICIENTS AND AF 
-  # /////////////////////////////////////////////////////////////////////////////
-  # =============================================================================
+  # ///////////////////////////////////////////////////////////////////////////
+  # ===========================================================================
   
   this_erf  <- erfs %>% filter(city == this_city)
-  plot_erf(this_erf)
-  
-  this_temp <- temps %>% filter(city == this_city)
-  plot_temp(this_temp)
-  
+
+  this_temp <- temp_df %>% filter(city == this_city)
+
   # These need to match the Gasp. 2015 manuscript
   # "specifically, we modelled the exposure-response curve with a quadratic B-spline 
   # with three internal knots placed at the 10th, 75th, and 90th 
@@ -67,11 +72,11 @@ get_AN <- function(this_city, this_county, this_state) {
   expanded_AF$AF <- na.approx(expanded_AF$AF)
   expanded_AF
   
-  # =============================================================================
-  # /////////////////////////////////////////////////////////////////////////////
+  # ===========================================================================
+  # ///////////////////////////////////////////////////////////////////////////
   # (2) Create full time-series with deaths 
-  # /////////////////////////////////////////////////////////////////////////////
-  # =============================================================================
+  # ///////////////////////////////////////////////////////////////////////////
+  # ===========================================================================
   
   # Annual
   CDC_county_annual_deaths <- read.csv("data/CDC Wonder Mortality 2016.csv",
@@ -110,11 +115,11 @@ get_AN <- function(this_city, this_county, this_state) {
     (full_df$day_weight * full_df$month_weight)
   stopifnot(sum(full_df$daily_deaths) - CDC_county_annual_deaths$Deaths < 0.01)
   
-  # =============================================================================
-  # /////////////////////////////////////////////////////////////////////////////
+  # ===========================================================================
+  # ///////////////////////////////////////////////////////////////////////////
   # (3) Match with AF and calculate AN
-  # /////////////////////////////////////////////////////////////////////////////
-  # =============================================================================
+  # ///////////////////////////////////////////////////////////////////////////
+  # ===========================================================================
   
   get_matched_AF <- function(temp_ts, AF_df, round_lvl = 1) {
     AF_ts <- vector("numeric", length(temp_ts))
@@ -139,13 +144,33 @@ get_AN <- function(this_city, this_county, this_state) {
   full_df$AN_obs   <- full_df$AF_obs * full_df$daily_deaths
   full_df$AN_noUHI <- full_df$AF_noUHI * full_df$daily_deaths
   
-  # summarize
-  final_plot_df <- data.frame(
-    city = this_city,
-    AN_obs = sum(full_df$AN_obs),
-    AN_noUHI = sum(full_df$AN_noUHI)
-  )
+  # show heat and cold attributable
+  MMT <- this_erf$mmt[1]
+  full_df$obs_type   <- ifelse(full_df$tmean_obs > MMT, 'HOT', 'COLD')
+  full_df$noUHI_type <- ifelse(full_df$tmean_noUHI > MMT, 'HOT', 'COLD')
   
+  # summarize
+  OBS <- full_df %>% 
+    group_by(obs_type) %>%
+    summarize(
+      .groups = 'keep',
+      AN_obs = sum(AN_obs)
+    ) %>%
+    mutate(type = 'obs')
+  colnames(OBS) = c("obs_type","AN" , "type"  )
+  
+  noUHI <- full_df %>% 
+    group_by(noUHI_type) %>%
+    summarize(
+      .groups = 'keep',
+      AN_noUHI = sum(AN_noUHI)
+    ) %>%
+    mutate(type = 'noUHI')
+  colnames(noUHI) = c("obs_type","AN" , "type"  )
+  
+  final_plot_df <- rbind(OBS, noUHI)
+  final_plot_df$city <- this_city
+
   return(list(full_df = full_df, final_plot_df = final_plot_df))
 
 }
@@ -177,16 +202,19 @@ library(patchwork)
 ##
 p0 <- ggplot(full_ts_df %>% group_by(city, month) %>% summarize(month_deaths = sum(daily_deaths))) +
   theme_classic2() +
-  geom_col(aes(x = factor(month), y = month_deaths)) + 
+  geom_col(aes(x = factor(month), y = month_deaths), fill = 'lightgrey') + 
+  geom_text(aes(x = factor(month), y = month_deaths, label = round(month_deaths*0.9)), 
+            size = 2) + 
   facet_wrap(~city, scales = 'free_y') + 
-  xlab(NULL) + ylab('N annual deaths') + 
+  xlab('Month') + ylab('N Monthly deaths') + 
   theme(strip.background = element_blank())
 
 ##
-p1 <- ggplot(full_AN_df %>% pivot_longer(cols = c('AN_obs', 'AN_noUHI'))) +
+p1 <- ggplot(full_AN_df) +
   theme_classic2() +
-  geom_col(aes(x = name, y = value, fill = name)) + 
-  geom_text(aes(x = name, y = value*0.90, label = round(value))) + 
+  geom_col(aes(x = paste0(type,"\n",obs_type) , y = AN, fill = obs_type)) + 
+  geom_text(aes(x = paste0(type,"\n",obs_type) , y = abs(AN * 0.9), 
+                label = round(AN)), size = 3) +
   facet_wrap(~city, scales = 'free_y') + xlab(NULL) + 
   ylab('N attributable\nannual deaths') + 
   theme(strip.background = element_blank())
@@ -209,6 +237,7 @@ p3 <- ggplot(temp_df %>% filter(city %in% c('Boston', 'Phoenix', 'Baton Rouge'))
                  position = position_dodge2(preserve = 'single')) + 
   facet_wrap(~city) + 
   theme(strip.background = element_blank()) +
+  scale_fill_manual(values = c('lightgreen', 'pink')) +
   xlab("Daily Mean Temperature (degC)") + ylab('N days per year')
 
 
