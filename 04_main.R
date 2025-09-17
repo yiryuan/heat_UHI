@@ -23,9 +23,9 @@ get_AN <- function(this_city, this_county, this_state) {
   
   # ***********
   # DEBUG PARAMS
-  # this_city   <- 'Baton Rouge'
-  # this_county <- '22033'
-  # this_state  <- 'LOUISIANA'
+  # this_city   <- 'Phoenix'
+  # this_county <- '04013'
+  # this_state  <- 'ARIZONA'
   # ***********
   
   # ===========================================================================
@@ -34,8 +34,12 @@ get_AN <- function(this_city, this_county, this_state) {
   # ///////////////////////////////////////////////////////////////////////////
   # ===========================================================================
   
+  # first, load the ERF
   this_erf  <- erfs %>% filter(city == this_city)
-
+  if(any(this_erf$rr < 1.0)) {
+    warning('Some ERF RR values < 1.0, which means there will be negative AN')
+  }
+  
   this_temp <- temp_df %>% filter(city == this_city)
 
   # These need to match the Gasp. 2015 manuscript
@@ -227,12 +231,15 @@ p1 <- ggplot(full_AN_df) +
   theme(strip.background = element_blank())
 
 ##
-p2 <- ggplot(erfs %>% filter(city %in% c('Boston', 'Phoenix', 'Baton Rouge'))) + 
+p2 <- ggplot(erfs %>% 
+               mutate(AN_type = rr >= 1.0) %>%
+               filter(city %in% c('Boston', 'Phoenix', 'Baton Rouge'))) + 
   theme_classic2() +
   coord_cartesian(ylim = c(0.8, 2.0)) +
   geom_hline(yintercept = 1, linetype = '41', color = 'grey') +
-  geom_line(aes(x = temp, y = rr), color = 'blue') + 
-  geom_point(aes(x = mmt, y = 1), color = 'blue', size = 1.5, shape = 21,
+  geom_line(aes(x = temp, y = rr), color = 'grey') + 
+  geom_point(aes(x = temp, y = rr, color = AN_type), size = 0.25) + 
+  geom_point(aes(x = mmt, y = 1), color = 'grey', size = .5, shape = 21,
              fill = 'white') + 
   scale_y_continuous(transform = 'log2', breaks = seq(0.8, 2.0, 0.4)) +
   facet_wrap(~city) + 
