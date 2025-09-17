@@ -69,6 +69,13 @@ get_AN <- function(this_city, this_county, this_state) {
                                            to = x_Boundary[2],
                                            by = 0.1))
   expanded_AF <- left_join(expanded_AF, this_AF)
+  
+  # update MMT to be 0
+  mmt_row <- which(abs(expanded_AF$x_values - this_erf$mmt[1]) < 0.001)
+  stopifnot(length(mmt_row) == 1)
+  expanded_AF$AF[mmt_row] <- 0.0
+  
+  # now fill in the rest using linear interpolation
   expanded_AF$AF <- na.approx(expanded_AF$AF)
   expanded_AF
   
@@ -225,6 +232,8 @@ p2 <- ggplot(erfs %>% filter(city %in% c('Boston', 'Phoenix', 'Baton Rouge'))) +
   coord_cartesian(ylim = c(0.8, 2.0)) +
   geom_hline(yintercept = 1, linetype = '41', color = 'grey') +
   geom_line(aes(x = temp, y = rr), color = 'blue') + 
+  geom_point(aes(x = mmt, y = 1), color = 'blue', size = 1.5, shape = 21,
+             fill = 'white') + 
   scale_y_continuous(transform = 'log2', breaks = seq(0.8, 2.0, 0.4)) +
   facet_wrap(~city) + 
   theme(strip.background = element_blank()) +
