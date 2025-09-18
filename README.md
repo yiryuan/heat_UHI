@@ -34,7 +34,7 @@ This repository contains datasets used for the UHI paper analysis. Each dataset 
 - **Status**: Preliminary results; final dataset expected within ~2 weeks  
 
 ---
-## 'weekly_mortality_23.xlsx`
+## `weekly_mortality_23.xlsx`
 - **Source**: CDC weekly mortality 2023
 - **Content**: The StCoFIPS column represents the state-county FIPS codes, which can be used to merge with the temp data. Keep in mind that these data are in mmwr week (Sunday-Saturday epidemiologic weeks).
 - **Provided by**: Quinn Adams
