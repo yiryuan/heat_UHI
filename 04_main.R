@@ -157,8 +157,8 @@ get_AN <- function(this_city, this_county, this_state) {
   
   # show heat and cold attributable
   MMT <- this_erf$mmt[1]
-  full_df$obs_type   <- ifelse(full_df$tmean_obs > MMT, 'HOT', 'COLD')
-  full_df$noUHI_type <- ifelse(full_df$tmean_noUHI > MMT, 'HOT', 'COLD')
+  full_df$obs_type   <- ifelse(full_df$tmean_obs > MMT, 'gt. MMT', 'lt. MMT')
+  full_df$noUHI_type <- ifelse(full_df$tmean_noUHI > MMT, 'gt. MMT', 'lt. MMT')
   
   # summarize
   OBS <- full_df %>% 
@@ -253,9 +253,9 @@ p3 <- ggplot(temp_df %>% filter(city %in% c('Boston', 'Phoenix', 'Baton Rouge'))
                  position = position_dodge2(preserve = 'single')) + 
   facet_wrap(~city) + 
   theme(strip.background = element_blank()) +
-  scale_fill_manual(values = c('lightgreen', 'pink')) +
+  scale_fill_viridis_d(option = 7) +
   xlab("Daily Mean Temperature (degC)") + ylab('N days per year')
-
+p3
 
 p0 / p3 / p2 / p1
 
