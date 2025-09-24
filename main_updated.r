@@ -147,14 +147,32 @@ get_AN <- function(this_city, this_county, this_state) {
   wk_df <- weekly_mortality_clean %>%
     dplyr::filter(StCoFIPS == this_county5)
   if (nrow(wk_df) == 0) stop("No weekly mortality for county FIPS: ", this_county5)
+  # Build calendar over the UNION of (temp) and (weekly mortality) coverages
+  this_county5 <- pad5(this_county)
+  wk_df <- weekly_mortality_clean %>% dplyr::filter(StCoFIPS == this_county5)
   
-  date_range <- range(this_temp$date, na.rm = TRUE)
+  temp_min <- suppressWarnings(min(this_temp$date, na.rm = TRUE))
+  temp_max <- suppressWarnings(max(this_temp$date, na.rm = TRUE))
+  
+  # Prefer week_end from weekly data; otherwise fall back to year bounds
+  if ("week_end" %in% names(wk_df) && any(!is.na(wk_df$week_end))) {
+    wk_min <- suppressWarnings(min(wk_df$week_end, na.rm = TRUE) - 6)  # approx start-of-week
+    wk_max <- suppressWarnings(max(wk_df$week_end, na.rm = TRUE))
+  } else {
+    wk_min <- as.Date(paste0(min(wk_df$year, na.rm = TRUE), "-01-01"))
+    wk_max <- as.Date(paste0(max(wk_df$year, na.rm = TRUE), "-12-31"))
+  }
+  
+  cal_start <- suppressWarnings(min(temp_min, wk_min, na.rm = TRUE))
+  cal_end   <- suppressWarnings(max(temp_max, wk_max, na.rm = TRUE))
+  
   calendar <- tibble::tibble(
-    date   = seq(date_range[1], date_range[2], by = "day"),
+    date   = seq(cal_start, cal_end, by = "day"),
     year   = lubridate::year(date),
     X_week = lubridate::epiweek(date),
     month  = lubridate::month(date)
   )
+  
   
   # Right-join temperatures onto a complete date calendar; keep city label
   this_temp2 <- this_temp %>%
@@ -346,4 +364,4 @@ p4 <- panel4_all_clean %>%
 p <- p1/ p3 / p2 / p4
 print(p)
 
-ggsave("demo1092425.png", plot = p, width = 10, height = 8, dpi = 600)
+ggsave("demo2092425.png", plot = p, width = 10, height = 8, dpi = 600)
