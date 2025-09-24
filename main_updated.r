@@ -143,12 +143,6 @@ get_AN <- function(this_city, this_county, this_state) {
   
   # (2) Weekly deaths -> daily distribution via epiweek calendar
   this_county5 <- pad5(this_county)
-  
-  wk_df <- weekly_mortality_clean %>%
-    dplyr::filter(StCoFIPS == this_county5)
-  if (nrow(wk_df) == 0) stop("No weekly mortality for county FIPS: ", this_county5)
-  # Build calendar over the UNION of (temp) and (weekly mortality) coverages
-  this_county5 <- pad5(this_county)
   wk_df <- weekly_mortality_clean %>% dplyr::filter(StCoFIPS == this_county5)
   
   temp_min <- suppressWarnings(min(this_temp$date, na.rm = TRUE))
@@ -330,7 +324,8 @@ p3 <- erfs %>%
 # Panel 4: Totals of obs / noUHI / net by HOT vs COLD
 # 1) clean panel4_all to remove na
 panel4_all_clean <- panel4_all %>%
-  dplyr::filter(!is.na(obs_type), !is.na(series), !is.na(value))
+  dplyr::filter(!is.na(obs_type), !is.na(series), !is.na(value))%>%
+  dplyr::mutate(series = factor(series, levels = c("obs","noUHI","net")))
 
 # 2) plot
 p4 <- panel4_all_clean %>%
