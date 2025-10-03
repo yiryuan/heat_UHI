@@ -43,6 +43,35 @@ temp_df <- temp_raw %>%
     tmean_noUHI  = reference_mean_temp
   )
 
+# ---- 用 Baton Rouge 完全替代 New Orleans 的温度 ----
+# 放在 temp_df 构建完成之后
+
+library(stringr)
+
+# 找出 Baton Rouge 在 temp_df 的名字
+all_cities <- unique(temp_df$city)
+donor_label <- all_cities[str_detect(str_to_lower(all_cities), "baton") &
+                            str_detect(str_to_lower(all_cities), "rouge")]
+
+if (length(donor_label) == 0) {
+  stop("温度表里找不到 Baton Rouge 的城市名称，请检查 City 列的写法。")
+} else if (length(donor_label) > 1) {
+  stop("检测到多个可能的 Baton Rouge 名称：",
+       paste(donor_label, collapse = ", "),
+       "；请手动指定一个。")
+}
+
+# 取 Baton Rouge 全部温度数据，改成 city = "New Orleans"
+br_as_no <- temp_df %>%
+  dplyr::filter(city == donor_label) %>%
+  dplyr::mutate(city = "New Orleans")
+
+# 删除掉原来的 New Orleans 行，并用 Baton Rouge 替代
+temp_df <- temp_df %>%
+  dplyr::filter(city != "New Orleans") %>%
+  dplyr::bind_rows(br_as_no)
+#------------
+
 # ---- Read weekly mortality and clean ----
 # Expect columns at least: StCoFIPS, X_week, year; optionally X_week_end_date, deaths, X_deaths
 weekly_mortality <- readxl::read_excel("weekly_mortality_23.xlsx")
@@ -262,6 +291,137 @@ net_excess_all  <- dplyr::bind_rows(x1$net_excess_df, x2$net_excess_df, x3$net_e
 
 # ---- Data for new Panel 4: totals of obs / noUHI / net by HOT vs COLD ----
 panel4_all <- dplyr::bind_rows(x1$full_df, x2$full_df, x3$full_df) %>%
+  dplyr::group_by(city, obs_type) %>%
+  dplyr::summarise(
+    obs   = sum(AN_obs,   na.rm = TRUE),
+    noUHI = sum(AN_noUHI, na.rm = TRUE),
+    net   = noUHI - obs,                    
+    .groups = "drop"
+  ) %>%
+  tidyr::pivot_longer(c(obs, noUHI, net), names_to = "series", values_to = "value") %>%
+  dplyr::mutate(
+    label_y = dplyr::if_else(value >= 0, value * 0.9, value * 1.1),
+    obs_type = factor(obs_type, levels = c("COLD", "HOT"))
+  )
+
+
+# Panel 1: Monthly deaths (from weekly -> daily -> monthly aggregation)
+p1 <- full_ts_df %>%
+  dplyr::group_by(city, month) %>%
+  dplyr::summarise(month_deaths = sum(daily_deaths), .groups = "drop") %>%
+  ggplot() +
+  theme_classic2() +
+  geom_col(aes(x = factor(month), y = month_deaths), fill = 'lightgrey') + 
+  geom_text(aes(x = factor(month), y = month_deaths, label = round(month_deaths*0.9)),
+            size = 2) +
+  facet_wrap(~city, scales = 'free_y') +
+  xlab('Month') + ylab('Monthly deaths (N)') +
+  theme(strip.background = element_blank())
+
+
+# Panel 2: Temperature distributions (Observed vs noUHI)
+p2 <- temp_df %>%
+  dplyr::filter(city %in% c('Boston','New Orleans','Phoenix')) %>%
+  tidyr::pivot_longer(cols = c('tmean_obs', 'tmean_noUHI')) %>%
+  ggplot() +
+  theme_classic2() +
+  geom_histogram(aes(x = value, fill = name),
+                 position = position_dodge2(preserve = 'single')) +
+  facet_wrap(~city) +
+  theme(strip.background = element_blank()) +
+  scale_fill_manual(
+    values = c(tmean_obs   = "grey50",   
+               tmean_noUHI = "skyblue"),  
+    labels = c(tmean_obs   = "Observed",
+               tmean_noUHI = "No-UHI"),
+    name = NULL
+  ) +
+  xlab("Daily mean temperature (°C)") +
+  ylab("Days per year (N)")
+
+
+
+
+
+# Panel 3: ERFs (with MMT marker)
+p3 <- erfs %>%
+  dplyr::mutate(AN_type = rr >= 1.0) %>%
+  dplyr::filter(city %in% c('Boston','New Orleans', 'Phoenix')) %>%
+  ggplot() +
+  theme_classic2() +
+  coord_cartesian(ylim = c(0.8, 2.0)) +
+  geom_hline(yintercept = 1, linetype = '41', color = "#999999") +
+  geom_line(aes(x = temp, y = rr), color = "#999999") +
+  geom_point(aes(x = temp, y = rr, color = AN_type), size = 0.8) +
+  geom_point(aes(x = mmt, y = 1), color = "#999999", size = 1.2, shape = 21, fill = 'white') +
+  scale_y_continuous(trans = 'log2', breaks = seq(0.8, 2.0, 0.4)) +
+  scale_color_manual(
+    values = c(`TRUE` = "#D55E00",   # 橙红
+               `FALSE` = "#0072B2"), # 蓝色
+    labels = c(`TRUE` = "RR ≥ 1", `FALSE` = "RR < 1"),
+    name = NULL
+  ) +
+  facet_wrap(~city) +
+  theme(strip.background = element_blank()) +
+  ylab("Relative risk") +
+  xlab("Daily mean temperature (°C)")
+
+
+
+
+# Panel 4: Totals of obs / noUHI / net by HOT vs COLD
+panel4_all_clean <- panel4_all %>%
+  dplyr::filter(!is.na(obs_type), !is.na(series), !is.na(value)) %>%
+  dplyr::mutate(series = factor(series, levels = c("obs","noUHI","net")))
+
+p4 <- panel4_all_clean %>%
+  ggplot(aes(x = obs_type, y = value, fill = series)) +
+  theme_classic2() +
+  geom_hline(yintercept = 0, color = "#999999") +
+  geom_col(position = position_dodge(width = 0.7), na.rm = TRUE) +
+  geom_text(
+    data = dplyr::filter(panel4_all_clean, value != 0),  
+    aes(y = ifelse(value >= 0, value * 0.9, value * 1.1),
+        group = series, label = round(value)),
+    position = position_dodge(width = 0.7),
+    size = 3,
+    na.rm = TRUE
+  ) +
+  facet_wrap(~city, scales = "free_y") +
+  xlab(NULL) +
+  ylab("Attributable deaths") +
+  scale_fill_manual(
+    values = c(obs   = "grey50", # 灰色
+               noUHI = "skyblue", # 蓝色
+               net   = "tomato"  # 绿色
+    ),
+    breaks = c("obs", "noUHI", "net"),
+    labels = c("Observed", "No-UHI", "Net (No-UHI − Obs)"),
+    name = NULL,
+    na.translate = FALSE
+  ) +
+  theme(strip.background = element_blank())
+
+
+p <- p1/ p3 / p2 / p4
+print(p)
+
+ggsave("demo4092525.png", plot = p, width = 10, height = 8, dpi = 600)
+
+
+
+
+# ---- Run for the three cities ----
+x1 <- get_AN(this_city = "Chicago",      this_county = "17031", this_state = "ILLINOIS")      # Cook County
+x2 <- get_AN(this_city = "Los Angeles",  this_county = "06037", this_state = "CALIFORNIA")    # Los Angeles County
+x3 <- get_AN(this_city = "New York City",     this_county = "36061", this_state = "NEW YORK")      # New York County (Manhattan)
+
+full_AN_df      <- dplyr::bind_rows(x1$final_plot_df, x2$final_plot_df, x3$final_plot_df)
+full_ts_df      <- dplyr::bind_rows(x1$full_df,       x2$full_df,       x3$full_df)
+net_excess_all  <- dplyr::bind_rows(x1$net_excess_df, x2$net_excess_df, x3$net_excess_df)
+
+# ---- Data for new Panel 4: totals of obs / noUHI / net by HOT vs COLD ----
+panel4_all <- dplyr::bind_rows(x1$full_df, x2$full_df, x3$full_df) %>%
   dplyr::group_by(city, obs_type) %>%                           # use observed HOT/COLD classification
   dplyr::summarise(
     obs   = sum(AN_obs,   na.rm = TRUE),
@@ -271,13 +431,9 @@ panel4_all <- dplyr::bind_rows(x1$full_df, x2$full_df, x3$full_df) %>%
   ) %>%
   tidyr::pivot_longer(c(obs, noUHI, net), names_to = "series", values_to = "value") %>%
   dplyr::mutate(
-
     label_y = dplyr::if_else(value >= 0, value * 0.9, value * 1.1),
     obs_type = factor(obs_type, levels = c("COLD", "HOT"))
   )
-
-
-
 
 # Panel 1: Monthly deaths (from weekly -> daily -> monthly aggregation)
 p1 <- full_ts_df %>%
@@ -294,7 +450,7 @@ p1 <- full_ts_df %>%
 
 # Panel 2: Temperature distributions (Observed vs noUHI)
 p2 <- temp_df %>%
-  dplyr::filter(city %in% c('Boston','New Orleans','Phoenix')) %>%
+  dplyr::filter(city %in% c('Chicago','Los Angeles','New York City')) %>%
   tidyr::pivot_longer(cols = c('tmean_obs', 'tmean_noUHI')) %>%
   ggplot() +
   theme_classic2() +
@@ -308,7 +464,109 @@ p2 <- temp_df %>%
 # Panel 3: ERFs (with MMT marker)
 p3 <- erfs %>%
   dplyr::mutate(AN_type = rr >= 1.0) %>%
-  dplyr::filter(city %in% c('Boston','New Orleans', 'Phoenix')) %>%
+  dplyr::filter(city %in% c('Chicago','Los Angeles','New York City')) %>%
+  ggplot() +
+  theme_classic2() +
+  coord_cartesian(ylim = c(0.8, 2.0)) +
+  geom_hline(yintercept = 1, linetype = '41', color = 'grey') +
+  geom_line(aes(x = temp, y = rr), color = 'grey') +
+  geom_point(aes(x = temp, y = rr, color = AN_type), size = 0.25) +
+  geom_point(aes(x = mmt, y = 1), color = 'grey', size = .5, shape = 21, fill = 'white') +
+  scale_y_continuous(trans = 'log2', breaks = seq(0.8, 2.0, 0.4)) +
+  facet_wrap(~city) +
+  theme(strip.background = element_blank()) +
+  ylab("Relative risk") + xlab("Daily mean temperature (°C)")
+
+# Panel 4: Totals of obs / noUHI / net by HOT vs COLD
+panel4_all_clean <- panel4_all %>%
+  dplyr::filter(!is.na(obs_type), !is.na(series), !is.na(value))%>%
+  dplyr::mutate(series = factor(series, levels = c("obs","noUHI","net")))
+
+p4 <- panel4_all_clean %>%
+  ggplot(aes(x = obs_type, y = value, fill = series)) +
+  theme_classic2() +
+  geom_hline(yintercept = 0, color = "grey60") +
+  geom_col(position = position_dodge(width = 0.7), na.rm = TRUE) +
+  geom_text(
+    data = dplyr::filter(panel4_all_clean, value != 0),  
+    aes(y = ifelse(value >= 0, value * 0.9, value * 1.1),
+        group = series, label = round(value)),
+    position = position_dodge(width = 0.7),
+    size = 3,
+    na.rm = TRUE
+  ) +
+  facet_wrap(~city, scales = "free_y") +
+  xlab(NULL) +
+  ylab("Attributable deaths") +
+  scale_fill_manual(
+    values = c(obs = "grey50", noUHI = "skyblue", net = "tomato"),
+    name = NULL,
+    breaks = c("obs", "noUHI", "net"),
+    labels = c("Observed", "No-UHI", "Net (Obs − No-UHI)"),
+    na.translate = FALSE
+  ) +
+  theme(strip.background = element_blank())
+
+# Combine panels and export
+p <- p1 / p3 / p2 / p4
+print(p)
+
+
+
+# ---- Run for the three cities ----
+x1 <- get_AN(this_city = "San Francisco", this_county = "06075", this_state = "CALIFORNIA")
+x2 <- get_AN(this_city = "Hartford",      this_county = "09003", this_state = "CONNECTICUT")
+x3 <- get_AN(this_city = "Denver",        this_county = "08031", this_state = "COLORADO")
+
+full_AN_df     <- dplyr::bind_rows(x1$final_plot_df, x2$final_plot_df, x3$final_plot_df)
+full_ts_df     <- dplyr::bind_rows(x1$full_df,       x2$full_df,       x3$full_df)
+net_excess_all <- dplyr::bind_rows(x1$net_excess_df, x2$net_excess_df, x3$net_excess_df)
+
+# ---- Data for new Panel 4: totals of obs / noUHI / net by HOT vs COLD ----
+panel4_all <- dplyr::bind_rows(x1$full_df, x2$full_df, x3$full_df) %>%
+  dplyr::group_by(city, obs_type) %>%                           # use observed HOT/COLD classification
+  dplyr::summarise(
+    obs   = sum(AN_obs,   na.rm = TRUE),
+    noUHI = sum(AN_noUHI, na.rm = TRUE),
+    net   = obs - noUHI,
+    .groups = "drop"
+  ) %>%
+  tidyr::pivot_longer(c(obs, noUHI, net), names_to = "series", values_to = "value") %>%
+  dplyr::mutate(
+    label_y = dplyr::if_else(value >= 0, value * 0.9, value * 1.1),
+    obs_type = factor(obs_type, levels = c("COLD", "HOT"))
+  )
+
+# Panel 1: Monthly deaths (from weekly -> daily -> monthly aggregation)
+p1 <- full_ts_df %>%
+  dplyr::group_by(city, month) %>%
+  dplyr::summarise(month_deaths = sum(daily_deaths), .groups = "drop") %>%
+  ggplot() +
+  theme_classic2() +
+  geom_col(aes(x = factor(month), y = month_deaths), fill = 'lightgrey') +
+  geom_text(aes(x = factor(month), y = month_deaths, label = round(month_deaths*0.9)),
+            size = 2) +
+  facet_wrap(~city, scales = 'free_y') +
+  xlab('Month') + ylab('Monthly deaths (N)') +
+  theme(strip.background = element_blank())
+
+# Panel 2: Temperature distributions (Observed vs noUHI)
+p2 <- temp_df %>%
+  dplyr::filter(city %in% c('San Francisco','Hartford','Denver')) %>%
+  tidyr::pivot_longer(cols = c('tmean_obs', 'tmean_noUHI')) %>%
+  ggplot() +
+  theme_classic2() +
+  geom_histogram(aes(x = value, fill = name),
+                 position = position_dodge2(preserve = 'single')) +
+  facet_wrap(~city) +
+  theme(strip.background = element_blank()) +
+  scale_fill_manual(values = c('lightgreen', 'pink')) +
+  xlab("Daily mean temperature (°C)") + ylab('Days per year (N)')
+
+# Panel 3: ERFs (with MMT marker)
+p3 <- erfs %>%
+  dplyr::mutate(AN_type = rr >= 1.0) %>%
+  dplyr::filter(city %in% c('San Francisco','Hartford','Denver')) %>%
   ggplot() +
   theme_classic2() +
   coord_cartesian(ylim = c(0.8, 2.0)) +
@@ -324,7 +582,11 @@ p3 <- erfs %>%
 # Panel 4: Totals of obs / noUHI / net by HOT vs COLD
 # 1) clean panel4_all to remove na
 panel4_all_clean <- panel4_all %>%
+<<<<<<< HEAD
   dplyr::filter(!is.na(obs_type), !is.na(series), !is.na(value))%>%
+=======
+  dplyr::filter(!is.na(obs_type), !is.na(series), !is.na(value)) %>%
+>>>>>>> 91b7dfa (保存本地修改)
   dplyr::mutate(series = factor(series, levels = c("obs","noUHI","net")))
 
 # 2) plot
@@ -349,14 +611,15 @@ p4 <- panel4_all_clean %>%
     name = NULL,
     breaks = c("obs", "noUHI", "net"),
     labels = c("Observed", "No-UHI", "Net (Obs − No-UHI)"),
-    na.translate = FALSE          
+    na.translate = FALSE
   ) +
   theme(strip.background = element_blank())
 
-
-
 # Combine panels and export
-p <- p1/ p3 / p2 / p4
+p <- p1 / p3 / p2 / p4
 print(p)
+<<<<<<< HEAD
 
 ggsave("demo2092425.png", plot = p, width = 10, height = 8, dpi = 600)
+=======
+>>>>>>> 91b7dfa (保存本地修改)

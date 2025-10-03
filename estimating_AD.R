@@ -54,9 +54,9 @@ build_rr_fun <- function(df_city, clamp = TRUE) {
   y <- log(pmax(df_city$rr, 1e-9))
   
   f_logrr <- if (length(unique(x)) < 3) {
-    approxfun(x, y, rule = 2, ties = mean)        # 线性插值
+    approxfun(x, y, rule = 2, ties = mean)       
   } else {
-    splinefun(x, y, method = "natural")            # 自然样条
+    splinefun(x, y, method = "natural")           
   }
   
   Tmin <- min(x); Tmax <- max(x)
