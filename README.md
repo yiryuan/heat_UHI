@@ -2,11 +2,6 @@
 
 This repository contains datasets used for the UHI paper analysis. Each dataset is documented below with its source and processing notes.
 
-# ToDo
-
-- [] Update the historical temperature timeseries using `heatmetrics`
-- [] update UHI to Nik's
-
 ---
 
 ## `erfs.csv` and `total_deaths.csv`
