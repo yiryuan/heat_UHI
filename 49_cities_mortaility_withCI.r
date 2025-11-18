@@ -198,9 +198,6 @@ first_non_na <- function(x) {
 
 erf_dir <- "~/Desktop/heat_mortaility_UHI/Recentered_to_MMT"
 
-# erf_city_name = which file to read (e.g. "Arlington" or "Denver")
-# city_label    = analysis city name (what we want to label results with)
-# city_key      = unified key for analysis city
 
 read_erf_for_city <- function(erf_city_name, city_label, city_key) {
   
@@ -211,8 +208,7 @@ read_erf_for_city <- function(erf_city_name, city_label, city_key) {
   
   erf_raw <- readr::read_csv(file_path, show_col_types = FALSE)
   
-  # Base city that the ERF actually comes from (Fort Worth, Denver, etc.)
-  # In the Arlington example, this is "Fort Worth"
+
   base_city <- erf_raw$city[which(!is.na(erf_raw$city))[1]]
   base_key  <- unify_key(base_city)
   

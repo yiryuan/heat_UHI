@@ -1,17 +1,45 @@
 # Dataset Documentation
 
-This repository contains datasets used for the UHI paper analysis. Each dataset is documented below with its source and processing notes.
+This repository contains datasets used for the analysis of the UHI paper. Each dataset is documented below with its source and processing notes.
 
 ---
 
-## `erfs.csv` and `total_deaths.csv`
+## `erfs_fixed.csv` 
 
 - **Source**: [Gasparrini et al., 2015, *The Lancet*](https://www.thelancet.com/journals/lancet/article/PIIS0140-6736(14)62114-0/fulltext)  
 - **Details**:  
-  - The `temp` and `rr` columns were generated using the webtool from the M–T curve figure in the paper.  
-  - All other columns are taken directly from the tables in the paper.  
-  - The Gasparrini paper does not contain results for New Orleans. To address this, results from Baton Rouge or Shreveport (both in the same state) were substituted.  
-  - Dallas and Fort Worth are being combined as a single city to obtain complete M–T results.
+  - The `erfs_fixed.csv` was generated manually using the web tool from the M–T curve figures in the paper.  
+
+---
+
+## `mmt.csv`
+
+- **Source**: [Gasparrini et al., 2015, *The Lancet*](https://www.thelancet.com/journals/lancet/article/PIIS0140-6736(14)62114-0/fulltext)
+- **Details**:
+  - The `mmt.csv` was downloaded from the paper's supplementary section.
+
+---
+
+## `Rencentered_to_MMT` 
+
+- **Source**: [Gasparrini et al., 2015, *The Lancet*](https://www.thelancet.com/journals/lancet/article/PIIS0140-6736(14)62114-0/fulltext)  
+- **Details**:  
+  - The datasets saved in this folder were extracted by Python codes from the M–T curves figures in the paper.  
+
+---
+
+## `Rencentered_PNG` 
+
+- **Source**: [Gasparrini et al., 2015, *The Lancet*](https://www.thelancet.com/journals/lancet/article/PIIS0140-6736(14)62114-0/fulltext)  
+- **Details**:  
+  - The PNGs in this folder are the figures from the `Rencentered_to_MMT` dataset, which are expected to match the M–T curve figures in the paper.  
+
+---
+
+## `Python_Codes_ERFS` 
+
+- **Details**:  
+  -  The Python code files in this folder were used to extract and calibrate the datasets saved in the Rencentered_to_MMT folder.  
 
 ---
 
@@ -19,16 +47,30 @@ This repository contains datasets used for the UHI paper analysis. Each dataset 
 
 - **Source**: PRISM historical temperature dataset  
 - **Provided by**: Zach  
+- **Details**:  
+  -  This dataset was not utilized in the current pipelines.
 
 ---
 
-## `ghsl_UHii`
+## `ghsl_UHii_1015.xlsx`
 
 - **Source**: Dataset provided by Nik  
 - **Content**: Historical temperature data and counterfactual temperatures without UHI effects  
-- **Status**: Preliminary results; final dataset expected within ~2 weeks  
 
 ---
+
+## `main_updated.r`
+- **Details**:  
+  -  This R file is primarily used to calculate each city's net attributed deaths by hot and cool without CI, and plot the results.
+
+---
+
+## `49_cities_mortaility_with_CI.r`
+- **Details**:  
+  -  This R file is primarily used to calculate 49 cities' net attributed deaths with CI, and plot the results.
+
+---
+
 ## `weekly_mortality_23.xlsx`
 - **Source**: CDC weekly mortality 2023
 - **Content**: The StCoFIPS column represents the state-county FIPS codes, which can be used to merge with the temp data. Keep in mind that these data are in mmwr week (Sunday-Saturday epidemiologic weeks).
