@@ -75,8 +75,6 @@ x_values    <- seq(x_min, x_max, by = 0.01) # `by =` has to match above
 x_Boundary  <- c(x_min, x_max)
 x_cen       <- mmt
 RRfit       <- cr$RRfit
-RRlow       <- cr$RRlow
-RRhigh      <- cr$RRhigh
 
 # =============================================================================
 # /////////////////////////////////////////////////////////////////////////////
@@ -117,7 +115,6 @@ cor(newcoef, coef(cr))^2
 fit <- as.vector(newbasis %*% newcoef)
 head(cbind(fit, log_RRfit))
 cor(fit, log_RRfit)^2
-
 
 # =============================================================================
 # /////////////////////////////////////////////////////////////////////////////
@@ -224,7 +221,7 @@ newbasis2 <- scale(newbasis2, center = basiscen, scale = FALSE)
 
 ### -------------------------
 
-calc_AN_point <- function(xbasis, temp, deaths, xcoef, xvcov, nsim = 1000) {
+calc_AN_point <- function(xbasis, deaths, xcoef, xvcov, nsim = 1000) {
   
   coefsim <- MASS::mvrnorm(nsim,xcoef,xvcov)
   
@@ -241,10 +238,8 @@ calc_AN_point <- function(xbasis, temp, deaths, xcoef, xvcov, nsim = 1000) {
   return(AN_SIM_mat)
 }
 
-x1 <- calc_AN_point(newbasis2, chicagoNMMAPS$temp,chicagoNMMAPS$death, coef(cr), vcov(cr))
-x2 <- calc_AN_point(newbasis2, chicagoNMMAPS$temp,chicagoNMMAPS$death, newcoef, test_vcov)
-
-dim(x1)
+x1 <- calc_AN_point(newbasis2, chicagoNMMAPS$death, coef(cr), vcov(cr))
+x2 <- calc_AN_point(newbasis2, chicagoNMMAPS$death, newcoef, test_vcov)
 
 plot_df_x1 <- data.frame(
   AN = apply(x1, 1, median),
@@ -257,7 +252,6 @@ plot_df_x2 <- data.frame(
 )
 
 plot_df <- data.frame(cbind(plot_df_x1, plot_df_x2))
-head(plot_df)
 
 ggplot(plot_df) + theme_classic2() +
   geom_abline(slope = 1, intercept = 0,
