@@ -29,6 +29,7 @@ unify_key <- function(x) {
 }
 
 # ---- City list + FIPS + region ---------------------------------------------
+# manually adjusted minneapolis to remove [st paul]
 
 city2fips <- tribble(
   ~state,          ~city,                        ~StCoFIPS, ~region,
@@ -55,7 +56,7 @@ city2fips <- tribble(
   "Arizona",       "Mesa",                       "04013",   "SW",
   "Florida",       "Miami",                      "12086",   "SE",
   "Wisconsin",     "Milwaukee",                  "55079",   "MW",
-  "Minnesota",     "Minneapolis [Saint Paul]",   "27053",   "MW",
+  "Minnesota",     "Minneapolis",                "27053",   "MW",
   "New York",      "New York City",              "36061",   "NE",
   "Virginia",      "Norfolk",                    "51710",   "SE",
   "Florida",       "Orlando",                    "12095",   "SE",
@@ -89,6 +90,8 @@ city2fips <- tribble(
   distinct(city_key, .keep_all = TRUE) %>%
   select(city, city_key, fips5, state, region)
 
+city2fips
+
 # ---- ERF donor mapping (13 cities borrow another city's ERF) ---------------
 
 erf_donors <- tribble(
@@ -106,8 +109,7 @@ erf_donors <- tribble(
   "Simi Valley",       "Los Angeles",
   "Thousand Oaks",     "Los Angeles",
   "The Woodlands",     "Houston",
-  "Minneapolis [Saint Paul]", "Minneapolis",
-  "New York City",            "New York"
+  "New York City",     "New York"
 ) %>%
   mutate(city_key = vapply(city, unify_key, FUN.VALUE = character(1)))
 
@@ -121,20 +123,27 @@ city_info <- city2fips %>%
     erf_city = if_else(is.na(erf_city), city, erf_city)
   )
 
+print(city_info %>% arrange(state), n = 50)
+
 # ---- MMT lookup table (for ERF base cities) -------------------------------
 
-mmt_df <- readr::read_csv("mmt.csv", show_col_types = FALSE) %>%
-  dplyr::mutate(
-    city     = stringr::str_trim(city),
-    city_key = vapply(city, unify_key, FUN.VALUE = character(1))
-  )
+# mmt_df <- readr::read_csv("mmt.csv", show_col_types = FALSE) %>%
+#   dplyr::mutate(
+#     city     = stringr::str_trim(city),
+#     city_key = vapply(city, unify_key, FUN.VALUE = character(1))
+#   )
+
+mmt_df <- read_csv("mmt.csv")
+mmt_df$city_key <- unify_key(mmt_df$city)
+
+print(mmt_df,n = 50)
 
 # helper: first non‑NA value
-first_non_na <- function(x) {
-  x <- x[!is.na(x)]
-  if (length(x) == 0) return(NA_real_)
-  x[1]
-}
+# first_non_na <- function(x) {
+#   x <- x[!is.na(x)]
+#   if (length(x) == 0) return(NA_real_)
+#   x[1]
+# }
 
 
 # ---- Read ERF files (one CSV per city, recentered to MMT) ------------------
@@ -144,55 +153,93 @@ erf_dir <- "Recentered_to_MMT"
 
 read_erf_for_city <- function(erf_city_name, city_label, city_key) {
   
-  file_path <- file.path(erf_dir, paste0(erf_city_name, "_recentered_to_MMT.csv"))
+  # ***********
+  # i = 24
+  # row <- city_info[i, ]
+  # erf_city_name = row$erf_city
+  # city_label    = row$city
+  # city_key      = row$city_key
+  # **********
+  
+  cat(erf_city_name, '\t')
+  
+  file_path <- file.path(erf_dir, 
+                         paste0(erf_city_name, "_recentered_to_MMT.csv"))
+  
   if (!file.exists(file_path)) {
     stop("ERF file not found: ", file_path)
   }
   
   erf_raw <- readr::read_csv(file_path, show_col_types = FALSE)
+  head(erf_raw)
   
+  # slightly adjusted the cleaning
+  erf_raw$temp <- round(erf_raw$temp, 3)
   
-  base_city <- erf_raw$city[which(!is.na(erf_raw$city))[1]]
-  base_key  <- unify_key(base_city)
+  unique(erf_raw$city)
+  
+  erf_clean <- erf_raw %>%
+    group_by(city, temp) %>%
+    summarize(
+      .groups = 'keep',
+      rr_lo = mean(lo, na.rm = T),
+      rr_hi = mean(hi, na.rm = T),
+      rr = mean(c(rr_blue, rr_red), na.rm = T)
+    )
+  
+  stopifnot(!any(is.na(erf_clean)))
+  
+  head(erf_clean)
+  
+  ## now find which MMT to use? or which ERF
+  ## so sea
+  rr <- which(city_info$city == city_label)
+  stopifnot(rr > 0)
+  
+  this_city <- city_info[rr, ]
+  this_city_erf_city <- unify_key(this_city$erf_city)
+  this_city_erf_city
   
   # Look up that base city's MMT in mmt.csv
   this_mmt <- mmt_df %>%
-    dplyr::filter(city_key == base_key) %>%
+    dplyr::filter(city_key == this_city_erf_city) %>%
     dplyr::pull(mmt)
   
-  if (length(this_mmt) == 0 || is.na(this_mmt[1])) {
+  this_mmt
+  
+  if (length(this_mmt) != 1 || is.na(this_mmt)) {
     stop("No MMT in mmt.csv for base city '", base_city,
          "' (used by analysis city ", city_label, ")")
   }
-  this_mmt <- this_mmt[1]
+
   
   # Clean up ERF:
   #   - two rows per temp (one with lo/hi, one with rr_blue/rr_red)
   #   - lo  = lower curve, hi = upper curve
   #   - rr_blue and rr_red are mean curves (we average if both exist)
-  erf_clean <- erf_raw %>%
-    dplyr::mutate(
-      temp    = as.numeric(temp),
-      lo      = (as.numeric(lo)),
-      hi      = (as.numeric(hi)),
-      rr_blue = (as.numeric(rr_blue)),
-      rr_red  = (as.numeric(rr_red))
-    ) %>%
-    dplyr::group_by(temp) %>%
-    dplyr::summarise(
-      rr = {
-        x <- c(rr_blue, rr_red)
-        x <- x[!is.na(x)]
-        if (length(x) == 0) NA_real_ else mean(x)
-      },
-      rr_lo = first_non_na(lo),
-      rr_hi = first_non_na(hi),
-      .groups = "drop"
-    ) %>%
-    dplyr::arrange(temp)
+  # erf_clean <- erf_raw %>%
+  #   dplyr::mutate(
+  #     temp    = as.numeric(temp),
+  #     lo      = (as.numeric(lo)),
+  #     hi      = (as.numeric(hi)),
+  #     rr_blue = (as.numeric(rr_blue)),
+  #     rr_red  = (as.numeric(rr_red))
+  #   ) %>%
+  #   dplyr::group_by(temp) %>%
+  #   dplyr::summarise(
+  #     rr = {
+  #       x <- c(rr_blue, rr_red)
+  #       x <- x[!is.na(x)]
+  #       if (length(x) == 0) NA_real_ else mean(x)
+  #     },
+  #     rr_lo = first_non_na(lo),
+  #     rr_hi = first_non_na(hi),
+  #     .groups = "drop"
+  #   ) %>%
+  #   dplyr::arrange(temp)
   
   # Standardised ERF table we use later
-  tibble::tibble(
+  oo <- tibble::tibble(
     city      = city_label,    # analysis city (Arlington, Boulder, etc.)
     city_key  = city_key,
     erf_city  = base_city,     # base city whose ERF/MMT we borrowed
@@ -202,6 +249,10 @@ read_erf_for_city <- function(erf_city_name, city_label, city_key) {
     rr_hi     = erf_clean$rr_hi,
     mmt       = this_mmt
   )
+  
+  stopifnot(!any(is.na(oo)))
+  
+  return(oo)
 }
 
 
@@ -216,3 +267,4 @@ erfs_list <- purrr::map(seq_len(nrow(city_info)), function(i) {
 })
 
 erfs <- bind_rows(erfs_list)
+

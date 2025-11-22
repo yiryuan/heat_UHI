@@ -35,11 +35,13 @@ source("04_readMortality.R")
 
 # ---- AF helper: rebuild AF from ERF (same logic as before) -----------------
 
-get_AN <- function(
+get_AN_comparison <- function(
     RRfit,
     date_vec,
     deaths,
-    temp,
+    MMT,
+    temp_base,
+    temp_noUHI,
     x_values,
     x_cen,
     x_degree,
@@ -81,7 +83,7 @@ get_AN <- function(
   ### -------------------------
   # Now calculate AN
   
-  newbasis2 <- onebasis(x = temp, 
+  newbasis2 <- onebasis(x = temp_base, 
                         ## same otherwise
                         fun = x_fun,
                         knots = x_knots, 
@@ -91,29 +93,78 @@ get_AN <- function(
   newbasis2 <- scale(newbasis2, center = basiscen, scale = FALSE)
   
   ##
+  newbasis2_noUHI <- onebasis(x = temp_noUHI, 
+                        ## same otherwise
+                        fun = x_fun,
+                        knots = x_knots, 
+                        degree = x_degree,
+                        intercept = x_intercept)
+  
+  newbasis2_noUHI <- scale(newbasis2_noUHI, center = basiscen, scale = FALSE)
+  
+  ##
   nsim = 1000
   coefsim <- MASS::mvrnorm(nsim,newcoef,test_vcov)
   
-  AN_SIM <- vector("list", nsim)
+  AN_SIM_base  <- vector("list", nsim)
+  AN_SIM_noUHI <- vector("list", nsim)
+  AN_SIM_diff  <- vector("list", nsim)
   
   for(s in seq(nsim)) {
     
     # COMPUTE THE DAILY CONTRIBUTIONS OF ATTRIBUTABLE DEATHS
-    AN_SIM[[s]] <- (1-exp(-newbasis2%*%coefsim[s,]))*deaths
+    AN_SIM_base[[s]] <- (1-exp(-newbasis2%*%coefsim[s,]))*deaths
+    AN_SIM_noUHI[[s]] <- (1-exp(-newbasis2_noUHI%*%coefsim[s,]))*deaths
+    AN_SIM_diff[[s]] <- AN_SIM_base[[s]] - AN_SIM_noUHI[[s]]
   }
   
-  AN_SIM_mat <- do.call(cbind, AN_SIM)
+  AN_SIM_mat_base  <- do.call(cbind, AN_SIM_base)
+  AN_SIM_mat_noUHI <- do.call(cbind, AN_SIM_noUHI)
+  AN_SIM_mat_diff  <- do.call(cbind, AN_SIM_diff)
   
-  AN_med = apply(AN_SIM_mat, 1, median)
-  AN_lb  = apply(AN_SIM_mat, 1, \(x) quantile(x, probs = 0.025))
-  AN_ub  = apply(AN_SIM_mat, 1, \(x) quantile(x, probs = 0.975))
+  is_hot <- temp_base > MMT
   
-  out <- data.frame(
-    date = date_vec,
-    AN_med, AN_lb, AN_ub
-  )
+  get_AN_metrics <- function(AN_MAT, is_hot, lab) {
+    
+    # first sum to annual
+    AN_MAT_sum      <- matrix(apply(AN_MAT, 2, sum),nrow = 1)
+    AN_MAT_hot_sum  <- matrix(apply(AN_MAT[is_hot,], 2, sum), nrow = 1)
+    AN_MAT_cold_sum <- matrix(apply(AN_MAT[!is_hot,], 2, sum), nrow = 1)
+    stopifnot(dim(AN_MAT_sum) == c(1, nsim))
+    
+    # then get stats
+    # print(AN_MAT_sum)
+    AN_med = apply(AN_MAT_sum, 1, median)
+    AN_lb  = apply(AN_MAT_sum, 1, \(x) quantile(x, probs = 0.025))
+    AN_ub  = apply(AN_MAT_sum, 1, \(x) quantile(x, probs = 0.975))
+    
+    hot_AN_med = apply(AN_MAT_hot_sum, 1, median)
+    hot_AN_lb  = apply(AN_MAT_hot_sum, 1, \(x) quantile(x, probs = 0.025))
+    hot_AN_ub  = apply(AN_MAT_hot_sum, 1, \(x) quantile(x, probs = 0.975))
+    
+    cold_AN_med = apply(AN_MAT_cold_sum, 1, median)
+    cold_AN_lb  = apply(AN_MAT_cold_sum, 1, \(x) quantile(x, probs = 0.025))
+    cold_AN_ub  = apply(AN_MAT_cold_sum, 1, \(x) quantile(x, probs = 0.975))
+    
+    out <- data.frame(
+      label = lab,
+      AN_med, AN_lb, AN_ub,
+      hot_AN_med, hot_AN_lb, hot_AN_ub,
+      cold_AN_med, cold_AN_lb, cold_AN_ub
+    )
+    
+    return(out)
+    
+  }
   
-  return(out)
+
+  AN_base_metrics <- get_AN_metrics(AN_SIM_mat_base, is_hot, 'base')
+  AN_noUHI_metrics <- get_AN_metrics(AN_SIM_mat_noUHI, is_hot, 'noUHI')
+  AN_diff_metrics <- get_AN_metrics(AN_SIM_mat_diff, is_hot, 'diff')
+
+  return(list(base = AN_base_metrics, 
+              noUHI = AN_noUHI_metrics, 
+              diff = AN_diff_metrics))
   
 }
 
@@ -132,6 +183,8 @@ get_AN_city <- function(city_key_arg, fips5) {
     filter(city_key == !!city_key_arg) %>%
     slice(1)
   
+  this_info
+  
   if (nrow(this_info) == 0) {
     stop("City key not found in city_info: ", city_key_arg)
   }
@@ -139,33 +192,12 @@ get_AN_city <- function(city_key_arg, fips5) {
   this_city <- this_info$city
   
   this_erf <- erfs %>%
-    filter(city_key == !!city_key_arg) %>%
-    mutate(temp = round(temp, 5)) %>%
-    data.frame()
-  
-  # this_erf[440:445,]
-  # this_erf$temp[441] == this_erf$temp[442]
-  # this_erf$temp[441]
-  # this_erf$temp[442]
+    filter(city_key == !!city_key_arg)
   
   if(any(is.na(this_erf))) {
-   # warning("erf cleaned")
-    this_erf[is.na(this_erf)] <- NA
-    
-    this_erf <- this_erf %>%
-      ungroup() %>%
-      group_by(city, temp, mmt) %>%
-      summarize(
-        .groups = 'keep',
-        rr    = mean(rr, na.rm = T),
-        rr_lo = mean(rr_lo, na.rm  = T),
-        rr_hi = mean(rr_hi, na.rm = T)
-      ) 
-    this_erf <- subset(this_erf, !is.na(rr))
+   stop('erf not cleaned')
   }
 
-  if(any(is.na(this_erf))) stop()
-  
   if (nrow(this_erf) == 0) {
     stop("No ERF data for city: ", this_city)
   }
@@ -185,7 +217,8 @@ get_AN_city <- function(city_key_arg, fips5) {
   this_county5 <- pad5(fips5)
   
   wk_df <- weekly_mortality_clean %>%
-    filter(StCoFIPS == this_county5)
+    filter(StCoFIPS == this_county5) %>%
+    rename(weekly_deaths = deaths_num)
   
   if (nrow(wk_df) == 0) {
     warning("No weekly mortality rows for FIPS ", this_county5,
@@ -234,9 +267,13 @@ get_AN_city <- function(city_key_arg, fips5) {
       daily_deaths  = if_else(days_in_week > 0, weekly_deaths / days_in_week, 0)
     ) %>% arrange(date)
   
+  any(is.na(sub_full_df))
+  
   # add back in the code to na.approx the 
   sub_full_df$tmean_obs <- na.approx( sub_full_df$tmean_obs)
   sub_full_df$tmean_noUHI <- na.approx( sub_full_df$tmean_noUHI)
+  
+  any(is.na(sub_full_df))
   
   # Quick check that daily deaths sum back to weekly totals
   chk <- sub_full_df %>%
@@ -269,12 +306,14 @@ get_AN_city <- function(city_key_arg, fips5) {
   x_intercept <- FALSE
   x_Boundary  <- range(x_values, na.rm = TRUE)
   
-  # AN baseline
-  AN_baseline <- get_AN(
+  # AN comparison
+  AN_comparison <- get_AN_comparison(
     RRfit       = this_erf$rr,
     date_vec    = sub_full_df$date,
     deaths      = sub_full_df$daily_deaths,
-    temp        = sub_full_df$tmean_obs,
+    MMT         = unique(this_erf$mmt),
+    temp_base   = sub_full_df$tmean_obs,
+    temp_noUHI  = sub_full_df$tmean_noUHI, 
     x_values    = x_values,
     x_fun       = x_fun,
     x_degree    = x_degree,
@@ -284,72 +323,72 @@ get_AN_city <- function(city_key_arg, fips5) {
     x_Boundary  = x_Boundary
   )
   
-  # AN no UHI
-  AN_noUHI <- get_AN(
-    RRfit       = this_erf$rr,
-    date_vec    = sub_full_df$date,
-    deaths      = sub_full_df$daily_deaths,
-    temp        = sub_full_df$tmean_noUHI,
-    x_values    = x_values,
-    x_fun       = x_fun,
-    x_degree    = x_degree,
-    x_cen       = x_cen,
-    x_knots     = x_knots,
-    x_intercept = x_intercept,
-    x_Boundary  = x_Boundary
-  )
+  AN_comparison
   
-  names(AN_baseline)[2:4] <- c("AN_obs_mean", "AN_obs_lo", "AN_obs_hi")
-  names(AN_noUHI)[2:4] <- c("AN_noUHI_mean", "AN_noUHI_lo", "AN_noUHI_hi")
+  xbase <- AN_comparison$base
+  xbase$type <- 'base'
+  xnoUHI <- AN_comparison$noUHI
+  xnoUHI$type <- 'noUHI'
+  xdiff <- AN_comparison$diff
+  xdiff$type <- 'diff'
   
-  head(sub_full_df)
+  all_out <- rbind(xbase, xnoUHI, xdiff)
   
-  sub_full_df <- left_join(sub_full_df, AN_baseline, by = join_by(date))
-  sub_full_df <- left_join(sub_full_df, AN_noUHI, by = join_by(date))
-  sub_full_df$MMT <- unique(this_erf$mmt)
+  # city, city_key, state, region,
+  all_out$city     <- this_info$city
+  all_out$city_key <- this_info$city_key
+  all_out$state    <- this_info$state
+  all_out$fips5    <- this_info$fips5
+  all_out$region   <- this_info$region
   
-  # --- Apply AF curves to daily temperatures ---------------------------------
-
-  sub_full_df <- sub_full_df %>%
-    mutate(
-      delta_AN_mean = AN_obs_mean   - AN_noUHI_mean,
-      delta_AN_lo   = AN_obs_lo     - AN_noUHI_lo,
-      delta_AN_hi   = AN_obs_hi     - AN_noUHI_hi,
-      MMT           = MMT,
-      obs_type      = ifelse(tmean_obs   > MMT, "HOT","COLD"),
-      noUHI_type    = ifelse(tmean_noUHI > MMT, "HOT","COLD")
-    )
-  
-  # Yearly totals for this city (Observed, No‑UHI, and Net) with CI
-  city_totals <- sub_full_df %>%
-    summarise(
-      obs_total_mean   = sum(AN_obs_mean),
-      obs_total_lo     = sum(AN_obs_lo),
-      obs_total_hi     = sum(AN_obs_hi),
-      noUHI_total_mean = sum(AN_noUHI_mean),
-      noUHI_total_lo   = sum(AN_noUHI_lo),
-      noUHI_total_hi   = sum(AN_noUHI_hi),
-      net_total_mean   = sum(delta_AN_mean),
-      net_total_lo     = sum(delta_AN_lo),
-      net_total_hi     = sum(delta_AN_hi),
-      .groups = "drop"
-    ) %>%
-    mutate(
-      city      = this_city,
-      city_key  = city_key_arg,
-      state     = this_info$state,
-      region    = this_info$region
-    ) %>%
-    dplyr::select(
-      city, city_key, state, region,
-      obs_total_mean, obs_total_lo, obs_total_hi,
-      noUHI_total_mean, noUHI_total_lo, noUHI_total_hi,
-      net_total_mean, net_total_lo, net_total_hi
-    )
+  # head(sub_full_df)
+  # head(AN_comparison)
+  # 
+  # sub_full_df <- left_join(sub_full_df, AN_comparison, by = join_by(date))
+  # sub_full_df$MMT <- unique(this_erf$mmt)
+  # 
+  # # --- Apply AF curves to daily temperatures ---------------------------------
+  # 
+  # sub_full_df <- sub_full_df %>%
+  #   mutate(
+  #     delta_AN_mean = AN_obs_mean   - AN_noUHI_mean,
+  #     delta_AN_lo   = AN_obs_lo     - AN_noUHI_lo,
+  #     delta_AN_hi   = AN_obs_hi     - AN_noUHI_hi,
+  #     MMT           = MMT,
+  #     obs_type      = ifelse(tmean_obs   > MMT, "HOT","COLD"),
+  #     noUHI_type    = ifelse(tmean_noUHI > MMT, "HOT","COLD")
+  #   )
+  # 
+  # # Yearly totals for this city (Observed, No‑UHI, and Net) with CI
+  # city_totals <- sub_full_df %>%
+  #   summarise(
+  #     obs_total_mean   = sum(AN_obs_mean),
+  #     obs_total_lo     = sum(AN_obs_lo),
+  #     obs_total_hi     = sum(AN_obs_hi),
+  #     noUHI_total_mean = sum(AN_noUHI_mean),
+  #     noUHI_total_lo   = sum(AN_noUHI_lo),
+  #     noUHI_total_hi   = sum(AN_noUHI_hi),
+  #     net_total_mean   = sum(delta_AN_mean),
+  #     net_total_lo     = sum(delta_AN_lo),
+  #     net_total_hi     = sum(delta_AN_hi),
+  #     .groups = "drop"
+  #   ) %>%
+  #   mutate(
+  #     city      = this_city,
+  #     city_key  = city_key_arg,
+  #     state     = this_info$state,
+  #     region    = this_info$region
+  #   ) %>%
+    # dplyr::select(
+    #   city, city_key, state, region,
+    #   obs_total_mean, obs_total_lo, obs_total_hi,
+    #   noUHI_total_mean, noUHI_total_lo, noUHI_total_hi,
+    #   net_total_mean, net_total_lo, net_total_hi
+    # )
   
   list(
-    full_df     = sub_full_df,
-    city_totals = city_totals
+    # full_df     = sub_full_df,
+    city_totals = all_out
   )
 }
 
@@ -361,7 +400,7 @@ results_list <- purrr::map2(
   .f = ~ get_AN_city(city_key_arg = .x, fips5 = .y)
 )
 
-full_ts_all      <- purrr::map_dfr(results_list, "full_df")
+# full_ts_all      <- purrr::map_dfr(results_list, "full_df")
 city_totals_all  <- purrr::map_dfr(results_list, "city_totals")
 
 # Optional: save the summary table for later use
@@ -370,31 +409,49 @@ readr::write_csv(city_totals_all, "UHI_49cities_AN_with_95CI.csv")
 # ---- Bar chart: net UHI‑attributable deaths with 95% CI --------------------
 
 plot_df <- city_totals_all %>%
-  mutate(city = reorder(city, net_total_mean))
+  filter(label == 'diff') %>%
+  mutate(city = reorder(city, -AN_ub))
 
-p_bar <- ggplot(plot_df,
-                aes(x = city, y = net_total_mean, fill = region)) +
-  geom_col() +
-  geom_errorbar(aes(ymin = net_total_lo, ymax = net_total_hi), width = 0.3) +
+dim(plot_df)
+
+#
+annotate_df <- data.frame(
+  x = c(400, -400),
+  y = 'St. Louis',
+  txt = c('Avoided\ndeaths', 'Additional\ndeaths'),
+  region = 'MW'
+)
+
+p_bar <- ggplot(plot_df,aes(y = city, x = AN_med)) +
+  geom_vline(xintercept = 0, linetype = '11') +
+  geom_errorbar(aes(xmin = AN_lb, xmax = AN_ub), width = 0.3,
+                linewidth = 0.25) +
+  geom_point(shape = 23, size =1.5, fill = 'pink', color = 'black') +
   # mean as a dot
-  geom_point(aes(y = net_total_mean),
-             colour = "black",
-             size   = 1.8) +
-  coord_flip() +
-  facet_grid(region ~ ., scales = "free_y") +  # <-- facet by region (one column, many rows)
+  # geom_point(aes(y = net_total_mean),
+  #            colour = "black",
+  #            size   = 1.8) +
+  facet_grid(region ~ ., scales = "free_y", space = 'free',
+             switch = 'y') +  # <-- facet by region (one column, many rows)
   theme_classic() +
   labs(
-    x    = NULL,
-    y    = "Net UHI-attributable deaths (Observed − No-UHI, 2023)",
-    fill = "Region"
-  )
+    y    = NULL,
+    x    = "Change in annual deaths following\nremoval of Urban Heat Island\n(Observed - NoUHI)"
+  ) +
+  geom_text(data = annotate_df,
+            aes(x = x, y = y, label = txt), size = 3,
+            color = 'grey', hjust = 0.1, vjust = 1) +
+  theme(axis.text.y = element_text(size = 5),
+        strip.background = element_blank(),
+        strip.text = element_text(face = 'bold'),
+        strip.placement = 'outside')
 
 print(p_bar)
 
-
-
 ggsave("UHI_49cities_net_AN_with_95CI.png",
        plot   = p_bar,
-       width  = 12,
-       height = 10,
+       width  = 6,
+       height = 6,
        dpi    = 600)
+
+
