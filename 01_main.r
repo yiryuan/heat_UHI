@@ -14,6 +14,9 @@ library(zoo)
 library(patchwork)
 library(stringr)
 
+source("00_functions.R")
+options(warn = 2)
+
 #' ============================================================================
 #' ////////////////////////////////////////////////////////////////////////////
 #' read in city ERFS, temps, and mortality
@@ -73,7 +76,7 @@ get_AN <- function(
   }
   
   # MINVERSE(MMULT(TRANSPOSE(AH8:AV130),R8:AF130))
-  test_vcov <- ginv(t(mu_X) %*% newbasis)
+  test_vcov <- MASS::ginv(t(mu_X) %*% newbasis)
   
   ### -------------------------
   # Now calculate AN
@@ -86,8 +89,10 @@ get_AN <- function(
                         intercept = x_intercept)
   
   newbasis2 <- scale(newbasis2, center = basiscen, scale = FALSE)
-
-  coefsim <- MASS::mvrnorm(nsim,xcoef,xvcov)
+  
+  ##
+  nsim = 1000
+  coefsim <- MASS::mvrnorm(nsim,newcoef,test_vcov)
   
   AN_SIM <- vector("list", nsim)
   
@@ -117,9 +122,11 @@ get_AN <- function(
 get_AN_city <- function(city_key_arg, fips5) {
   
   # ******
-  # city_key_arg = 'arlington'
-  # fips5 =  '48439'
+  # city_key_arg = 'portland'
+  # fips5 =  '41051'
   # ******
+  
+  cat(city_key_arg, '\t')
   
   this_info <- city_info %>%
     filter(city_key == !!city_key_arg) %>%
@@ -132,7 +139,32 @@ get_AN_city <- function(city_key_arg, fips5) {
   this_city <- this_info$city
   
   this_erf <- erfs %>%
-    filter(city_key == !!city_key_arg)
+    filter(city_key == !!city_key_arg) %>%
+    mutate(temp = round(temp, 5)) %>%
+    data.frame()
+  
+  # this_erf[440:445,]
+  # this_erf$temp[441] == this_erf$temp[442]
+  # this_erf$temp[441]
+  # this_erf$temp[442]
+  
+  if(any(is.na(this_erf))) {
+   # warning("erf cleaned")
+    this_erf[is.na(this_erf)] <- NA
+    
+    this_erf <- this_erf %>%
+      ungroup() %>%
+      group_by(city, temp, mmt) %>%
+      summarize(
+        .groups = 'keep',
+        rr    = mean(rr, na.rm = T),
+        rr_lo = mean(rr_lo, na.rm  = T),
+        rr_hi = mean(rr_hi, na.rm = T)
+      ) 
+    this_erf <- subset(this_erf, !is.na(rr))
+  }
+
+  if(any(is.na(this_erf))) stop()
   
   if (nrow(this_erf) == 0) {
     stop("No ERF data for city: ", this_city)
@@ -150,70 +182,6 @@ get_AN_city <- function(city_key_arg, fips5) {
     stop("No temperature data for city: ", this_city)
   }
   
-  # --- Build AF curves (mean, lo, hi) from the ERF --------------------------
-  x_values    <- round(this_erf$temp, 1)
-  x_cen       <- round(unique(this_erf$mmt))
-  x_fun       <- "bs"
-  x_degree    <- 4
-  x_knots     <- stats::quantile(this_temp$tmean_obs,
-                                 probs = c(0.10, 0.75, 0.90),
-                                 na.rm = TRUE)
-  x_intercept <- FALSE
-  x_Boundary  <- range(x_values, na.rm = TRUE)
-  
-  # AF from mean RR
-  af_mean <- get_AF(
-    RRfit       = this_erf$rr,
-    x_values    = x_values,
-    x_fun       = x_fun,
-    x_degree    = x_degree,
-    x_cen       = x_cen,
-    x_knots     = x_knots,
-    x_intercept = x_intercept,
-    x_Boundary  = x_Boundary
-  )
-  
-  # Force AF = 0 at the MMT
-  MMT <- this_erf$mmt[1]
-  
-  fix_mmt_zero <- function(af_tbl, MMT) {
-    idx <- which.min(abs(af_tbl$x_values - MMT))
-    if (length(idx) == 1) {
-      af_tbl$AF[idx] <- 0
-    }
-    af_tbl
-  }
-  
-  af_mean <- fix_mmt_zero(af_mean, MMT)
-  af_lo   <- fix_mmt_zero(af_lo,   MMT)
-  af_hi   <- fix_mmt_zero(af_hi,   MMT)
-  
-  # Interpolate AF for arbitrary daily temperatures
-  eval_AF <- function(temp_ts, af_tbl) {
-    x <- af_tbl$x_values
-    y <- af_tbl$AF
-    
-    # keep only finite pairs
-    ok <- is.finite(x) & is.finite(y)
-    x <- x[ok]; y <- y[ok]
-    
-    # if for some reason we have too few points, just return zeros
-    if (length(x) < 2L) {
-      return(rep(0, length(temp_ts)))
-    }
-    
-    # approx() does linear interpolation; rule = 2 clamps outside the range
-    stats::approx(
-      x    = x,
-      y    = y,
-      xout = temp_ts,
-      rule = 2,
-      ties = "ordered"
-    )$y
-  }
-  
-  
-  # --- Weekly deaths -> daily deaths calendar --------------------------------
   this_county5 <- pad5(fips5)
   
   wk_df <- weekly_mortality_clean %>%
@@ -245,15 +213,18 @@ get_AN_city <- function(city_key_arg, fips5) {
     month  = lubridate::month(date)
   )
   
+  
+  # --- get full df --------------------------
+  
   this_temp2 <- this_temp %>%
-    select(date, tmean_obs, tmean_noUHI) %>%
+    dplyr::select(date, tmean_obs, tmean_noUHI) %>%
     right_join(calendar, by = "date") %>%
     mutate(
       city     = this_city,
       city_key = city_key_arg
     )
   
-  full_df <- this_temp2 %>%
+  sub_full_df <- this_temp2 %>%
     left_join(wk_df, by = c("year","X_week")) %>%
     group_by(year, X_week) %>%
     mutate(days_in_week = n()) %>%
@@ -261,36 +232,86 @@ get_AN_city <- function(city_key_arg, fips5) {
     mutate(
       weekly_deaths = tidyr::replace_na(weekly_deaths, 0),
       daily_deaths  = if_else(days_in_week > 0, weekly_deaths / days_in_week, 0)
-    )
+    ) %>% arrange(date)
+  
+  # add back in the code to na.approx the 
+  sub_full_df$tmean_obs <- na.approx( sub_full_df$tmean_obs)
+  sub_full_df$tmean_noUHI <- na.approx( sub_full_df$tmean_noUHI)
   
   # Quick check that daily deaths sum back to weekly totals
-  chk <- full_df %>%
+  chk <- sub_full_df %>%
     group_by(year, X_week) %>%
     summarise(
+      n = n(),
       sum_daily = sum(daily_deaths),
       weekly    = first(weekly_deaths),
       .groups   = "drop"
     )
+
   stopifnot(all(abs(chk$sum_daily - chk$weekly) < 1e-6))
+
+  if(nrow(sub_full_df) == 0 ) stop("City key not found in full_df")
+  
+  stopifnot(!any(is.na(sub_full_df$date)))
+  stopifnot(!any(is.na(sub_full_df$daily_deaths)))
+  stopifnot(!any(is.na(sub_full_df$tmean_obs)))
+  stopifnot(!any(is.na(sub_full_df$tmean_noUHI)))
+  
+  
+  # --- Build AF curves (mean, lo, hi) from the ERF --------------------------
+  x_values    <- round(this_erf$temp, 1)
+  x_cen       <- round(unique(this_erf$mmt))
+  x_fun       <- "bs"
+  x_degree    <- 4
+  x_knots     <- stats::quantile(this_temp2$tmean_obs,
+                                 probs = c(0.10, 0.75, 0.90),
+                                 na.rm = TRUE)
+  x_intercept <- FALSE
+  x_Boundary  <- range(x_values, na.rm = TRUE)
+  
+  # AN baseline
+  AN_baseline <- get_AN(
+    RRfit       = this_erf$rr,
+    date_vec    = sub_full_df$date,
+    deaths      = sub_full_df$daily_deaths,
+    temp        = sub_full_df$tmean_obs,
+    x_values    = x_values,
+    x_fun       = x_fun,
+    x_degree    = x_degree,
+    x_cen       = x_cen,
+    x_knots     = x_knots,
+    x_intercept = x_intercept,
+    x_Boundary  = x_Boundary
+  )
+  
+  # AN no UHI
+  AN_noUHI <- get_AN(
+    RRfit       = this_erf$rr,
+    date_vec    = sub_full_df$date,
+    deaths      = sub_full_df$daily_deaths,
+    temp        = sub_full_df$tmean_noUHI,
+    x_values    = x_values,
+    x_fun       = x_fun,
+    x_degree    = x_degree,
+    x_cen       = x_cen,
+    x_knots     = x_knots,
+    x_intercept = x_intercept,
+    x_Boundary  = x_Boundary
+  )
+  
+  names(AN_baseline)[2:4] <- c("AN_obs_mean", "AN_obs_lo", "AN_obs_hi")
+  names(AN_noUHI)[2:4] <- c("AN_noUHI_mean", "AN_noUHI_lo", "AN_noUHI_hi")
+  
+  head(sub_full_df)
+  
+  sub_full_df <- left_join(sub_full_df, AN_baseline, by = join_by(date))
+  sub_full_df <- left_join(sub_full_df, AN_noUHI, by = join_by(date))
+  sub_full_df$MMT <- unique(this_erf$mmt)
   
   # --- Apply AF curves to daily temperatures ---------------------------------
-  full_df$AF_obs_mean   <- eval_AF(full_df$tmean_obs,   af_mean)
-  full_df$AF_obs_lo     <- eval_AF(full_df$tmean_obs,   af_lo)
-  full_df$AF_obs_hi     <- eval_AF(full_df$tmean_obs,   af_hi)
-  
-  full_df$AF_noUHI_mean <- eval_AF(full_df$tmean_noUHI, af_mean)
-  full_df$AF_noUHI_lo   <- eval_AF(full_df$tmean_noUHI, af_lo)
-  full_df$AF_noUHI_hi   <- eval_AF(full_df$tmean_noUHI, af_hi)
-  
-  
-  full_df <- full_df %>%
+
+  sub_full_df <- sub_full_df %>%
     mutate(
-      AN_obs_mean   = AF_obs_mean   * daily_deaths,
-      AN_obs_lo     = AF_obs_lo     * daily_deaths,
-      AN_obs_hi     = AF_obs_hi     * daily_deaths,
-      AN_noUHI_mean = AF_noUHI_mean * daily_deaths,
-      AN_noUHI_lo   = AF_noUHI_lo   * daily_deaths,
-      AN_noUHI_hi   = AF_noUHI_hi   * daily_deaths,
       delta_AN_mean = AN_obs_mean   - AN_noUHI_mean,
       delta_AN_lo   = AN_obs_lo     - AN_noUHI_lo,
       delta_AN_hi   = AN_obs_hi     - AN_noUHI_hi,
@@ -300,17 +321,17 @@ get_AN_city <- function(city_key_arg, fips5) {
     )
   
   # Yearly totals for this city (Observed, No‑UHI, and Net) with CI
-  city_totals <- full_df %>%
+  city_totals <- sub_full_df %>%
     summarise(
-      obs_total_mean   = sum(AN_obs_mean,   na.rm = TRUE),
-      obs_total_lo     = sum(AN_obs_lo,     na.rm = TRUE),
-      obs_total_hi     = sum(AN_obs_hi,     na.rm = TRUE),
-      noUHI_total_mean = sum(AN_noUHI_mean, na.rm = TRUE),
-      noUHI_total_lo   = sum(AN_noUHI_lo,   na.rm = TRUE),
-      noUHI_total_hi   = sum(AN_noUHI_hi,   na.rm = TRUE),
-      net_total_mean   = sum(delta_AN_mean, na.rm = TRUE),
-      net_total_lo     = sum(delta_AN_lo,   na.rm = TRUE),
-      net_total_hi     = sum(delta_AN_hi,   na.rm = TRUE),
+      obs_total_mean   = sum(AN_obs_mean),
+      obs_total_lo     = sum(AN_obs_lo),
+      obs_total_hi     = sum(AN_obs_hi),
+      noUHI_total_mean = sum(AN_noUHI_mean),
+      noUHI_total_lo   = sum(AN_noUHI_lo),
+      noUHI_total_hi   = sum(AN_noUHI_hi),
+      net_total_mean   = sum(delta_AN_mean),
+      net_total_lo     = sum(delta_AN_lo),
+      net_total_hi     = sum(delta_AN_hi),
       .groups = "drop"
     ) %>%
     mutate(
@@ -319,7 +340,7 @@ get_AN_city <- function(city_key_arg, fips5) {
       state     = this_info$state,
       region    = this_info$region
     ) %>%
-    select(
+    dplyr::select(
       city, city_key, state, region,
       obs_total_mean, obs_total_lo, obs_total_hi,
       noUHI_total_mean, noUHI_total_lo, noUHI_total_hi,
@@ -327,7 +348,7 @@ get_AN_city <- function(city_key_arg, fips5) {
     )
   
   list(
-    full_df     = full_df,
+    full_df     = sub_full_df,
     city_totals = city_totals
   )
 }

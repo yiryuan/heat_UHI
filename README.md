@@ -1,5 +1,12 @@
 # Dataset Documentation
 
+## TO FIX
+
+- the temp_obs df has multiple observations per city in Portland
+- the erf database has multiple temperaturse and is strange, for places like Detroit
+
+##
+
 This repository contains datasets used for the analysis of the UHI paper. Each dataset is documented below with its source and processing notes.
 
 ---

@@ -36,3 +36,7 @@ weekly_mortality_clean <- weekly_mortality_clean%>%
 
 
 head(weekly_mortality_clean)
+
+# --- Weekly deaths -> daily deaths calendar --------------------------------
+
+
