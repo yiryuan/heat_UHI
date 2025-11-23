@@ -177,6 +177,11 @@ get_AN_city <- function(city_key_arg, fips5) {
   x_intercept <- FALSE
   x_Boundary  <- range(x_values, na.rm = TRUE)
   
+  RRfit       = this_erf$rr
+  RRlo        = this_erf$rr_lo
+  RRhi        = this_erf$rr_hi
+  MMT         = unique(this_erf$mmt)
+  
   # AN comparison
   AN_comparison <- get_AN_comparison(
     RRfit       = this_erf$rr,

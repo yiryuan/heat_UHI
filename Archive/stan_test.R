@@ -46,6 +46,7 @@ library(cmdstanr)
 library(shinystan)
 
 stan_model <- cmdstan_model("find_se.stan")
+stan_model <- stan_model("find_se.stan")
 
 xout1 <- stan_model$sample(
   data = stan_data,
