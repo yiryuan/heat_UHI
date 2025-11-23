@@ -14,7 +14,7 @@ library(zoo)
 library(patchwork)
 library(stringr)
 
-source("00_functions.R")
+
 options(warn = 2)
 
 #' ============================================================================
@@ -44,8 +44,8 @@ source("00_functions.R")
 get_AN_city <- function(city_key_arg, fips5) {
   
   # ******
-  # city_key_arg = 'los angeles'
-  # fips5 =  '06037'
+  # city_key_arg = 'arlington'
+  # fips5 =  '48439'
   # ******
   
   cat(city_key_arg, '\t')
@@ -181,6 +181,9 @@ get_AN_city <- function(city_key_arg, fips5) {
   RRlo        = this_erf$rr_lo
   RRhi        = this_erf$rr_hi
   MMT         = unique(this_erf$mmt)
+  
+  # update x_degree so there are slightly fewer variables
+  x_degree = 2
   
   # AN comparison
   AN_comparison <- get_AN_comparison(

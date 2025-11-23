@@ -15,8 +15,6 @@ get_AN_comparison <- function(
     x_intercept,
     x_Boundary) {
   
-  # have to extend x_values so its 0.01
-  
   # get logRR fit
   log_RRfit <- log(RRfit)
   
@@ -36,51 +34,67 @@ get_AN_comparison <- function(
   
   fit <- as.vector(newbasis %*% newcoef)
   head(cbind(fit, log_RRfit))
-  cor(fit, log_RRfit)^2
+  stopifnot(cor(fit, log_RRfit)^2 > 0.99)
   
   # try a few options for getting vcov
   
-  test_vcov_psd <- get_vcov_ridge(RRhigh = RRhi, RRlow = RRlo, newbasis)
-  test_vcov_psd <- get_vcov_nloptr(RRfit = RRfit, RRhigh = RRhi, RRlow = RRlo,
-                                   newbasis = newbasis)
+  # test_vcov_psd <- get_vcov_fisher(newbasis, newcoef)
+  # 
+  # test_vcov_psd <- get_vcov_ridge(RRhigh = RRhi, RRlow = RRlo, newbasis)
+  # 
+  # test_vcov_psd <- get_vcov_nloptr(RRfit = RRfit, RRhigh = RRhi, RRlow = RRlo,
+  #                                  newbasis = newbasis)
+  # 
+  # test_vcov_psd <- get_vcov_nloptr(RRfit = RRfit, RRhigh = RRhi, RRlow = RRlo,
+  #                                  newbasis = newbasis)
+  
+  test_vcov_psd <- get_vcov_stan(newcoef = newcoef, 
+                                 newbasis = newbasis, 
+                                 RRhigh = RRhi, 
+                                 log_RRfit = log_RRfit,
+                                 max_treedepth = 12)
   
   ## check cr
-  cp.test = crosspred(
-    basis = newbasis,
-    coef = newcoef,
-    vcov = test_vcov_psd,
-    by = 0.1,
-    model.link = 'log',
-    cen = MMT
-  )
-  
-  plot_df_true = data.frame(
-    x = x_values,
-    RR = RRfit,
-    RRlow = RRlo,
-    RRhigh = RRhi,
-    model = 'original'
-  )
-  
-  plot_df_test = data.frame(
-    x = cp.test$predvar,
-    RR = cp.test$allRRfit,
-    RRlow = cp.test$allRRlow,
-    RRhigh = cp.test$allRRhigh,
-    model = 'reconstructed'
-  )
-  
-  plot_df <- rbind(plot_df_true, plot_df_test)
-  
-  p1 <- ggplot(plot_df,
-               aes(x = x, y = RR, ymin = RRlow, ymax = RRhigh)) + 
-    geom_hline(yintercept = 1, linetype = '11') +
-    theme_classic() + 
-    geom_ribbon(aes(fill = model), alpha = 0.2, show.legend = F) + 
-    geom_line(aes(color = model), show.legend = F) +
-    facet_wrap(~model, ncol = 2)
-  
-  p1
+  # cp.test = crosspred(
+  #   basis = newbasis,
+  #   coef = newcoef,
+  #   vcov = test_vcov_psd,
+  #   by = 0.1,
+  #   model.link = 'log',
+  #   cen = MMT
+  # )
+  # 
+  # plot_df_test = data.frame(
+  #   x = cp.test$predvar,
+  #   RR = cp.test$allRRfit,
+  #   RRlow = cp.test$allRRlow,
+  #   RRhigh = cp.test$allRRhigh,
+  #   model = 'reconstructed'
+  # )
+  # 
+  # 
+  # 
+  # plot_df_true = data.frame(
+  #   x = x_values,
+  #   RR = RRfit,
+  #   RRlow = RRlo,
+  #   RRhigh = RRhi,
+  #   model = 'original'
+  # )
+  # 
+  # 
+  # 
+  # plot_df <- rbind(plot_df_true, plot_df_test)
+  # 
+  # p1 <- ggplot(plot_df,
+  #              aes(x = x, y = RR, ymin = RRlow, ymax = RRhigh)) + 
+  #   geom_hline(yintercept = 1, linetype = '11') +
+  #   theme_classic() + 
+  #   geom_ribbon(aes(fill = model), alpha = 0.2, show.legend = F) + 
+  #   geom_line(aes(color = model), show.legend = F) +
+  #   facet_wrap(~model, ncol = 2)
+  # 
+  # p1
   
   ### -------------------------
   # Now calculate AN
@@ -104,7 +118,8 @@ get_AN_comparison <- function(
                               intercept = x_intercept,
                               Boundary.knots = x_Boundary)
   
-  newbasis2_noUHI <- scale(newbasis2_noUHI, center = basiscen, scale = FALSE)
+  newbasis2_noUHI <- scale(newbasis2_noUHI, 
+                           center = basiscen, scale = FALSE)
   
   ## check that all AF are positive so you know its been recentered
   af_test <- (1-exp(-newbasis2%*%newcoef))
@@ -115,7 +130,7 @@ get_AN_comparison <- function(
   
   ##
   nsim = 1000
-  coefsim <- MASS::mvrnorm(nsim,newcoef,test_vcov)
+  coefsim <- MASS::mvrnorm(nsim,newcoef,test_vcov_psd)
   
   AN_SIM_base  <- vector("list", nsim)
   AN_SIM_noUHI <- vector("list", nsim)
@@ -405,4 +420,88 @@ get_vcov_nloptr <- function(RRfit, RRhigh, RRlow, newbasis) {
   Sigma_psd <- eig$vectors %*% diag(lambda, p) %*% t(eig$vectors)
   
   return(Sigma_psd)
+}
+
+get_vcov_stan <- function(newcoef, newbasis, RRhigh, log_RRfit, ...) {
+  
+  # =============================================================================
+  # /////////////////////////////////////////////////////////////////////////////
+  # Now, use STAN to find the standard errors
+  # So because of the lag, the xpredall isnt full rank, so 
+  # i cant recreate vcov directly in any case.
+  # 
+  # so, you need to do some Bayesian spline stuff.
+  # 
+  # this could look a few ways. but i think fixing it were you know 
+  # the mean and are just finding the standard errors is the best you can think of for now.
+  # 
+  # each is log space so its always positive.
+  # 
+  # is there a way to do bootstrapping to improve convergence?
+  #   
+  #   im not sure this leverages the fact that we know each slice 
+  # is a bell curve in log space. eh it does because you know z so you’re good there.
+  # /////////////////////////////////////////////////////////////////////////////
+  # =============================================================================
+  
+  K = length(newcoef)
+  
+  ci.level = 0.95
+  
+  stan_data <- list(
+    z = qnorm(1 - (1 - ci.level)/2),
+    N = as.integer(nrow(newbasis)),
+    K = as.integer(ncol(newbasis)),
+    P = as.integer(length(M_vec)),
+    X = as.matrix(newbasis),
+    log_RRhigh = log(RRhigh),
+    allfit = log_RRfit    
+  )
+  
+  # Set path to model
+  library(rstan)
+  library(cmdstanr)
+  library(shinystan)
+  
+  stan_model <- cmdstan_model("find_se.stan")
+  
+  xout1 <- stan_model$sample(
+    data = stan_data,
+    chains = 2,
+    parallel_chains = 2,
+    ...
+  )
+  
+  # shinystan::launch_shinystan(xout1)
+  
+  #' ////////////////////////////////////////////////////////////////////////////
+  #' ============================================================================
+  #' Output
+  #' ============================================================================
+  #' #' /////////////////////////////////////////////////////////////////////////
+  
+  ## 
+  draws_array <- xout1$draws()
+  
+  # Convert to data.frame (flattened, easier to use like extract())
+  draws_df <- posterior::as_draws_df(draws_array)
+  data.frame(head(draws_df))
+  
+  #
+  
+  
+  # sick that seems to work
+  library(tidyverse)
+  
+  head(draws_df %>% select(starts_with("vcov_matrix")))
+  log_vcov_vector <- apply(draws_df %>% 
+                             select(starts_with("vcov_matrix")), 2, median)
+  
+  
+  test_vcov <- matrix(log_vcov_vector, byrow = F, ncol = K)
+  test_vcov
+  
+  return(test_vcov)
+  
+  
 }

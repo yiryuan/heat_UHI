@@ -1,30 +1,3 @@
-functions {
-  matrix get_vcov_matrix(vector log_vcov_vector, int K) {
-    matrix[K, K] vcov_matrix;
-    int idx;
-    idx = 1;
-    
-    for(i in 1:K) {
-      for(j in 1:K) {
-        if(j >= i) {
-          vcov_matrix[i, j] = exp(log_vcov_vector[idx]);
-          idx = idx + 1;
-        } 
-      }
-    }
-    idx = 1;
-    for(j in 1:K) {
-      for(i in 1:K) {
-        if(i >= j) {
-          vcov_matrix[i, j] = exp(log_vcov_vector[idx]);
-          idx = idx + 1;
-        } 
-      }
-    }
-    return vcov_matrix;
-  }
-}
-
 data {
   int<lower=1> N;        // Number of rows of data
   int<lower=1> K;        // Number of model coefficients, NO intercept
@@ -85,8 +58,8 @@ model {
     
   }
 
-  // -> calc_log_RRhigh <- allfit - z * se
-  calc_log_RRhigh = allfit - z * sqrt(betavar);
+  // -> calc_log_RRhigh <- allfit + z * se
+  calc_log_RRhigh = allfit + z * sqrt(betavar);
   
   log_RRhigh ~ normal(calc_log_RRhigh, sigma);
 }
