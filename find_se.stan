@@ -1,7 +1,6 @@
 data {
   int<lower=1> N;        // Number of rows of data
   int<lower=1> K;        // Number of model coefficients, NO intercept
-  int<lower=1> P;        // Number of model coefficients, NO intercept
   matrix[N, K] X;        // matrix of model parameters, NO intercept
   vector[N] log_RRhigh;  // outcomes
   vector[N] allfit;      // 

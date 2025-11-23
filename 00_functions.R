@@ -52,7 +52,8 @@ get_AN_comparison <- function(
                                  newbasis = newbasis, 
                                  RRhigh = RRhi, 
                                  log_RRfit = log_RRfit,
-                                 max_treedepth = 12)
+                                 max_treedepth = 12, 
+                                 refresh = 0)
   
   ## check cr
   # cp.test = crosspred(
@@ -452,7 +453,6 @@ get_vcov_stan <- function(newcoef, newbasis, RRhigh, log_RRfit, ...) {
     z = qnorm(1 - (1 - ci.level)/2),
     N = as.integer(nrow(newbasis)),
     K = as.integer(ncol(newbasis)),
-    P = as.integer(length(M_vec)),
     X = as.matrix(newbasis),
     log_RRhigh = log(RRhigh),
     allfit = log_RRfit    
