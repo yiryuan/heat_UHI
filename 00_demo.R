@@ -128,10 +128,10 @@ cor(fit, log_RRfit)^2
 beta_x <- newbasis %*% newcoef
 exp_beta_x <- exp(beta_x)
 
-mu_X <- matrix(NA, ncol = ncol(newbasis), nrow = nrow(newbasis))
-for(i in 1:nrow(newbasis)) {
-  mu_X[i, ] = exp_beta_x[i] * newbasis[i, ]
-}
+exp_beta_x_mat <- matrix(exp_beta_x, ncol = ncol(newbasis),
+                         nrow = nrow(newbasis),
+                         byrow = F)
+mu_X <- exp_beta_x_mat * newbasis
 
 ## MINVERSE(MMULT(TRANSPOSE(AH8:AV130),R8:AF130))
 test_vcov <- ginv(t(mu_X) %*% newbasis)
@@ -180,6 +180,7 @@ p1 <- ggplot(plot_df,
   geom_ribbon(aes(fill = model), alpha = 0.2, show.legend = F) + 
   geom_line(aes(color = model), show.legend = F) +
   facet_wrap(~model, ncol = 2)
+
 p1
 
 p2 <- ggplot(plot_df,
@@ -191,17 +192,17 @@ p2 <- ggplot(plot_df,
 
 #Any old plot
 
-#A viewport taking up a fraction of the plot area
-library(grid)
-vp <- viewport(width = 0.5, height = 0.4, x = 0.4, y = 0.7)
-
-#Just draw the plot twice
-png("test.png", width = 6, height = 3, units = 'in', res = 300)
-print(p2)
-print(p1 + ylab(NULL) + 
-        theme(strip.background = element_blank(),
-              strip.text = element_blank()), vp = vp)
-dev.off()
+# #A viewport taking up a fraction of the plot area
+# library(grid)
+# vp <- viewport(width = 0.5, height = 0.4, x = 0.4, y = 0.7)
+# 
+# #Just draw the plot twice
+# png("test.png", width = 6, height = 3, units = 'in', res = 300)
+# print(p2)
+# print(p1 + ylab(NULL) + 
+#         theme(strip.background = element_blank(),
+#               strip.text = element_blank()), vp = vp)
+# dev.off()
 
 
 # =============================================================================
@@ -260,5 +261,5 @@ ggplot(plot_df) + theme_classic2() +
   xlab("Attributable Number (true)") +
   ylab("Attributable Number (reconstructed)")
 
-ggsave("test2.png", width = 4, height = 4, scale = 1.3)
+# ggsave("test2.png", width = 4, height = 4, scale = 1.3)
 

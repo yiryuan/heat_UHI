@@ -242,7 +242,7 @@ read_erf_for_city <- function(erf_city_name, city_label, city_key) {
   oo <- tibble::tibble(
     city      = city_label,    # analysis city (Arlington, Boulder, etc.)
     city_key  = city_key,
-    erf_city  = base_city,     # base city whose ERF/MMT we borrowed
+    # erf_city  = base_city,     # base city whose ERF/MMT we borrowed
     temp      = erf_clean$temp,
     rr        = erf_clean$rr,
     rr_lo     = erf_clean$rr_lo,
