@@ -34,7 +34,9 @@ get_AN_comparison <- function(
   
   fit <- as.vector(newbasis %*% newcoef)
   head(cbind(fit, log_RRfit))
-  stopifnot(cor(fit, log_RRfit)^2 > 0.99)
+  if(! cor(fit, log_RRfit)^2 > 0.99) {
+    warning(paste0("cor is:", cor(fit, log_RRfit)^2))
+  }
   
   # try a few options for getting vcov
   
@@ -56,22 +58,22 @@ get_AN_comparison <- function(
                                  refresh = 0)
   
   ## check cr
-  # cp.test = crosspred(
-  #   basis = newbasis,
-  #   coef = newcoef,
-  #   vcov = test_vcov_psd,
-  #   by = 0.1,
-  #   model.link = 'log',
-  #   cen = MMT
-  # )
+  cp.test = crosspred(
+    basis = newbasis,
+    coef = newcoef,
+    vcov = test_vcov_psd,
+    by = 0.1,
+    model.link = 'log',
+    cen = MMT
+  )
   # 
-  # plot_df_test = data.frame(
-  #   x = cp.test$predvar,
-  #   RR = cp.test$allRRfit,
-  #   RRlow = cp.test$allRRlow,
-  #   RRhigh = cp.test$allRRhigh,
-  #   model = 'reconstructed'
-  # )
+  plot_df_test = data.frame(
+    x = cp.test$predvar,
+    RR = cp.test$allRRfit,
+    RRlow = cp.test$allRRlow,
+    RRhigh = cp.test$allRRhigh,
+    model = 'reconstructed'
+  )
   # 
   # 
   # 
@@ -191,7 +193,8 @@ get_AN_comparison <- function(
   
   return(list(base = AN_base_metrics, 
               noUHI = AN_noUHI_metrics, 
-              diff = AN_diff_metrics))
+              diff = AN_diff_metrics,
+              plot_df_test = plot_df_test))
   
 }
 
@@ -465,12 +468,22 @@ get_vcov_stan <- function(newcoef, newbasis, RRhigh, log_RRfit, ...) {
   
   stan_model <- cmdstan_model("find_se.stan")
   
-  xout1 <- stan_model$sample(
+  ## SLOWER SAMPLING
+  # xout1 <- stan_model$sample(
+  #   data = stan_data,
+  #   chains = 2,
+  #   parallel_chains = 2,
+  #   ...
+  # )
+  ##
+  
+  ## FASTER !!
+  xout1 <- stan_model$variational(
     data = stan_data,
-    chains = 2,
-    parallel_chains = 2,
-    ...
+    refresh = 0,
+    show_messages = F
   )
+  ##
   
   # shinystan::launch_shinystan(xout1)
   

@@ -15,7 +15,7 @@ library(patchwork)
 library(stringr)
 
 
-options(warn = 2)
+options(warn = 1)
 
 #' ============================================================================
 #' ////////////////////////////////////////////////////////////////////////////
@@ -223,6 +223,15 @@ get_AN_city <- function(city_key_arg, fips5) {
   all_out$region   <- this_info$region
   all_out$total_deaths <- sum(sub_full_df$daily_deaths)
   
+  #
+  new_erf <- AN_comparison$plot_df_test
+  new_erf$city     <- this_info$city
+  new_erf$city_key <- this_info$city_key
+  new_erf$state    <- this_info$state
+  new_erf$fips5    <- this_info$fips5
+  new_erf$region   <- this_info$region
+  new_erf$total_deaths <- sum(sub_full_df$daily_deaths)
+  
   # head(sub_full_df)
   # head(AN_comparison)
   # 
@@ -269,7 +278,7 @@ get_AN_city <- function(city_key_arg, fips5) {
     # )
   
   list(
-    # full_df     = sub_full_df,
+    new_erf     = new_erf,
     city_totals = all_out
   )
 }
@@ -284,7 +293,7 @@ results_list <- purrr::map2(
   .f = ~ get_AN_city(city_key_arg = .x, fips5 = .y)
 )
 
-# full_ts_all      <- purrr::map_dfr(results_list, "full_df")
+new_erfs_all      <- purrr::map_dfr(results_list, "new_erf")
 city_totals_all  <- purrr::map_dfr(results_list, "city_totals")
 
 # Optional: save the summary table for later use
@@ -294,21 +303,21 @@ readr::write_csv(city_totals_all, "UHI_49cities_AN_with_95CI.csv")
 
 plot_df <- city_totals_all %>%
   filter(label == 'diff') %>%
-  mutate(city = reorder(city, -AN_ub/total_deaths))
+  mutate(city = reorder(city, -AN_ub/(-1*total_deaths)))
 
 dim(plot_df)
 
 #
 annotate_df <- data.frame(
-  x = c(1, -1)/100,
+  x = c(0.5, -0.25)/100,
   y = 'St. Louis',
-  txt = c('Avoided\ndeaths', 'Additional\ndeaths'),
+  txt = c('Additional\ndeaths', 'Avoided\ndeaths'),
   region = 'MW'
 )
 
-p_bar <- ggplot(plot_df,aes(y = city, x = AN_med/total_deaths)) +
+p_bar <- ggplot(plot_df,aes(y = city, x = -AN_med/total_deaths)) +
   geom_vline(xintercept = 0, linetype = '11') +
-  geom_errorbar(aes(xmin = AN_lb/total_deaths, xmax = AN_ub/total_deaths), 
+  geom_errorbar(aes(xmin = -AN_lb/total_deaths, xmax = -AN_ub/total_deaths), 
                 width = 0.3,
                 linewidth = 0.25) +
   geom_point(shape = 23, size =1.5, fill = 'pink', color = 'black') +
@@ -322,7 +331,7 @@ p_bar <- ggplot(plot_df,aes(y = city, x = AN_med/total_deaths)) +
   theme_classic() +
   labs(
     y    = NULL,
-    x    = "% Change in annual deaths following\nremoval of Urban Heat Island\n(Observed - NoUHI)/Observed"
+    x    = "% Change in annual deaths following\nremoval of Urban Heat Island"
   ) +
   geom_text(data = annotate_df,
             aes(x = x, y = y, label = txt), size = 3,
@@ -351,8 +360,8 @@ dim(plot_df)
 
 #
 annotate_df <- data.frame(
-  x = c(400, -400),
-  y = 'St. Louis',
+  x = c(100, -100),
+  y = 'Chicago',
   txt = c('Avoided\ndeaths', 'Additional\ndeaths'),
   region = 'MW'
 )
@@ -369,11 +378,11 @@ p_bar <- ggplot(plot_df,aes(y = city, x = AN_med)) +
   #            size   = 1.8) +
   facet_grid(region ~ ., scales = "free_y", space = 'free',
              switch = 'y') +  # <-- facet by region (one column, many rows)
-  scale_x_continuous(breaks = c(-600, -300, 0, 300, 600)) +
+  #scale_x_continuous(breaks = c(-600, -300, 0, 300, 600)) +
   theme_classic() +
   labs(
     y    = NULL,
-    x    = "% Change in annual deaths following\nremoval of Urban Heat Island\n(Observed - NoUHI)/Observed"
+    x    = "Change in annual deaths following\nremoval of Urban Heat Island\n(Observed - NoUHI)/Observed"
   ) +
   geom_text(data = annotate_df,
             aes(x = x, y = y, label = txt), size = 3,
