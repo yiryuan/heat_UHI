@@ -1,5 +1,7 @@
 # Dataset Documentation
 
+This is the paper we are looking at: https://www.nature.com/articles/s41558-025-02303-3
+
 ## TO FIX
 
 - the temp_obs df has multiple observations per city in Portland

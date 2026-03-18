@@ -14,8 +14,15 @@ library(zoo)
 library(patchwork)
 library(stringr)
 
-
+options(mc.cores = parallel::detectCores())
 options(warn = 1)
+
+# Set path to model
+library(rstan)
+library(cmdstanr)
+library(shinystan)
+
+stan_model <- cmdstan_model("find_se.stan")
 
 #' ============================================================================
 #' ////////////////////////////////////////////////////////////////////////////
@@ -33,28 +40,23 @@ source("04_readMortality.R")
 #' ////////////////////////////////////////////////////////////////////////////
 #' ============================================================================
 
-# ---- AF helper: rebuild AF from ERF (same logic as before) -----------------
-
+# 
 source("00_functions.R")
 
-# ---- Core function: one city -> daily AN + yearly totals with 95% CI -------
-
-# the LA one seems pretttty wide .....
-
-get_AN_city <- function(city_key_arg, fips5) {
+get_AN_city <- function(i) {
   
   # ******
-  # city_key_arg = 'arlington'
-  # fips5 =  '48439'
+  # i = 1
   # ******
+  
+  city_key_arg = city_info$city_key[i] 
+  fips5 = city_info$fips5[i]
   
   cat(city_key_arg, '\t')
   
   this_info <- city_info %>%
     filter(city_key == !!city_key_arg) %>%
     slice(1)
-  
-  this_info
   
   if (nrow(this_info) == 0) {
     stop("City key not found in city_info: ", city_key_arg)
@@ -117,9 +119,7 @@ get_AN_city <- function(city_key_arg, fips5) {
     month  = lubridate::month(date)
   )
   
-  
-  # --- get full df --------------------------
-  
+  # get full df
   this_temp2 <- this_temp %>%
     dplyr::select(date, tmean_obs, tmean_noUHI) %>%
     right_join(calendar, by = "date") %>%
@@ -138,13 +138,9 @@ get_AN_city <- function(city_key_arg, fips5) {
       daily_deaths  = if_else(days_in_week > 0, weekly_deaths / days_in_week, 0)
     ) %>% arrange(date)
   
-  any(is.na(sub_full_df))
-  
   # add back in the code to na.approx the 
   sub_full_df$tmean_obs <- na.approx( sub_full_df$tmean_obs)
   sub_full_df$tmean_noUHI <- na.approx( sub_full_df$tmean_noUHI)
-  
-  any(is.na(sub_full_df))
   
   # Quick check that daily deaths sum back to weekly totals
   chk <- sub_full_df %>%
@@ -160,13 +156,14 @@ get_AN_city <- function(city_key_arg, fips5) {
 
   if(nrow(sub_full_df) == 0 ) stop("City key not found in full_df")
   
+  # Checks
   stopifnot(!any(is.na(sub_full_df$date)))
   stopifnot(!any(is.na(sub_full_df$daily_deaths)))
   stopifnot(!any(is.na(sub_full_df$tmean_obs)))
   stopifnot(!any(is.na(sub_full_df$tmean_noUHI)))
   
   
-  # --- Build AF curves (mean, lo, hi) from the ERF --------------------------
+  # Inputs
   x_values    <- round(this_erf$temp, 1)
   x_cen       <- round(unique(this_erf$mmt))
   x_fun       <- "bs"
@@ -175,7 +172,15 @@ get_AN_city <- function(city_key_arg, fips5) {
                                  probs = c(0.10, 0.75, 0.90),
                                  na.rm = TRUE)
   x_intercept <- FALSE
-  x_Boundary  <- range(x_values, na.rm = TRUE)
+  
+  # updated to include the expanded boundary conditions
+  # this should also include x_values
+  x_Boundary  <- range(sub_full_df$tmean_obs, 
+                       sub_full_df$tmean_noUHI,
+                       x_values)
+  
+  
+  # huh it seems like noUHI is both lower and higher
   
   RRfit       = this_erf$rr
   RRlo        = this_erf$rr_lo
@@ -183,7 +188,7 @@ get_AN_city <- function(city_key_arg, fips5) {
   MMT         = unique(this_erf$mmt)
   
   # update x_degree so there are slightly fewer variables
-  x_degree = 2
+  # x_degree = 2
   
   # AN comparison
   AN_comparison <- get_AN_comparison(
@@ -204,14 +209,13 @@ get_AN_city <- function(city_key_arg, fips5) {
     x_Boundary  = x_Boundary
   )
   
-  AN_comparison
-  
-  xbase <- AN_comparison$base
-  xbase$type <- 'base'
-  xnoUHI <- AN_comparison$noUHI
+  # outputs
+  xbase       <- AN_comparison$base
+  xbase$type  <- 'base'
+  xnoUHI      <- AN_comparison$noUHI
   xnoUHI$type <- 'noUHI'
-  xdiff <- AN_comparison$diff
-  xdiff$type <- 'diff'
+  xdiff       <- AN_comparison$diff
+  xdiff$type  <- 'diff'
   
   all_out <- rbind(xbase, xnoUHI, xdiff)
   
@@ -232,95 +236,63 @@ get_AN_city <- function(city_key_arg, fips5) {
   new_erf$region   <- this_info$region
   new_erf$total_deaths <- sum(sub_full_df$daily_deaths)
   
-  # head(sub_full_df)
-  # head(AN_comparison)
-  # 
-  # sub_full_df <- left_join(sub_full_df, AN_comparison, by = join_by(date))
-  # sub_full_df$MMT <- unique(this_erf$mmt)
-  # 
-  # # --- Apply AF curves to daily temperatures ---------------------------------
-  # 
-  # sub_full_df <- sub_full_df %>%
-  #   mutate(
-  #     delta_AN_mean = AN_obs_mean   - AN_noUHI_mean,
-  #     delta_AN_lo   = AN_obs_lo     - AN_noUHI_lo,
-  #     delta_AN_hi   = AN_obs_hi     - AN_noUHI_hi,
-  #     MMT           = MMT,
-  #     obs_type      = ifelse(tmean_obs   > MMT, "HOT","COLD"),
-  #     noUHI_type    = ifelse(tmean_noUHI > MMT, "HOT","COLD")
-  #   )
-  # 
-  # # Yearly totals for this city (Observed, No‑UHI, and Net) with CI
-  # city_totals <- sub_full_df %>%
-  #   summarise(
-  #     obs_total_mean   = sum(AN_obs_mean),
-  #     obs_total_lo     = sum(AN_obs_lo),
-  #     obs_total_hi     = sum(AN_obs_hi),
-  #     noUHI_total_mean = sum(AN_noUHI_mean),
-  #     noUHI_total_lo   = sum(AN_noUHI_lo),
-  #     noUHI_total_hi   = sum(AN_noUHI_hi),
-  #     net_total_mean   = sum(delta_AN_mean),
-  #     net_total_lo     = sum(delta_AN_lo),
-  #     net_total_hi     = sum(delta_AN_hi),
-  #     .groups = "drop"
-  #   ) %>%
-  #   mutate(
-  #     city      = this_city,
-  #     city_key  = city_key_arg,
-  #     state     = this_info$state,
-  #     region    = this_info$region
-  #   ) %>%
-    # dplyr::select(
-    #   city, city_key, state, region,
-    #   obs_total_mean, obs_total_lo, obs_total_hi,
-    #   noUHI_total_mean, noUHI_total_lo, noUHI_total_hi,
-    #   net_total_mean, net_total_lo, net_total_hi
-    # )
-  
+  # output
   list(
     new_erf     = new_erf,
     city_totals = all_out
   )
+  
 }
 
 # ---- Run for all 49 cities --------------------------------------------------
 
+# this should be robust to seed
 set.seed(12345)
+# set.seed(12346)
 
-results_list <- purrr::map2(
-  .x = city_info$city_key,
-  .y = city_info$fips5,
-  .f = ~ get_AN_city(city_key_arg = .x, fips5 = .y)
-)
+# get_AN_city("portland", "41051")
+nn = nrow(city_info)
+nn = 1
+results_list <- lapply(1:nn, function(i) {
+  get_AN_city(i)
+})
+
+results_df <- do.call(rbind, results_list)
 
 new_erfs_all      <- purrr::map_dfr(results_list, "new_erf")
 city_totals_all  <- purrr::map_dfr(results_list, "city_totals")
 
 # Optional: save the summary table for later use
+readr::write_csv(new_erfs_all, "efs_all.csv")
 readr::write_csv(city_totals_all, "UHI_49cities_AN_with_95CI.csv")
 
 # ---- Bar chart: net UHI‑attributable deaths with 95% CI --------------------
 
+city_totals_all <- read_csv("UHI_49cities_AN_with_95CI.csv")
+
 plot_df <- city_totals_all %>%
   filter(label == 'diff') %>%
-  mutate(city = reorder(city, -AN_ub/(-1*total_deaths)))
+  mutate(city = reorder(city, -AN_med/(-1*total_deaths)),
+         sig = AN_ub < 0 | AN_lb > 0)
 
 dim(plot_df)
 
 #
 annotate_df <- data.frame(
-  x = c(0.5, -0.25)/100,
+  x = c(0.5, -0.5)/100,
   y = 'St. Louis',
   txt = c('Additional\ndeaths', 'Avoided\ndeaths'),
   region = 'MW'
 )
 
-p_bar <- ggplot(plot_df,aes(y = city, x = -AN_med/total_deaths)) +
+p_bar1 <- ggplot(plot_df,aes(y = city, x = -AN_med/total_deaths)) +
   geom_vline(xintercept = 0, linetype = '11') +
   geom_errorbar(aes(xmin = -AN_lb/total_deaths, xmax = -AN_ub/total_deaths), 
                 width = 0.3,
                 linewidth = 0.25) +
-  geom_point(shape = 23, size =1.5, fill = 'pink', color = 'black') +
+  geom_point(shape = 23, size =1.5, color = 'black',
+             aes(fill = sig), show.legend = F) +
+  scale_fill_manual(values = c('white', 'purple')) +
   # mean as a dot
   # geom_point(aes(y = net_total_mean),
   #            colour = "black",
@@ -341,37 +313,28 @@ p_bar <- ggplot(plot_df,aes(y = city, x = -AN_med/total_deaths)) +
         strip.text = element_text(face = 'bold'),
         strip.placement = 'outside')
 
-print(p_bar)
-
-ggsave("UHI_49cities_net_AN_with_95CI.png",
-       plot   = p_bar,
-       width  = 6,
-       height = 6,
-       dpi    = 600)
+print(p_bar1)
 
 # ---- Bar chart: net UHI‑attributable deaths with 95% CI --------------------
-
-
-plot_df <- city_totals_all %>%
-  filter(label == 'diff') %>%
-  mutate(city = reorder(city, -AN_ub))
 
 dim(plot_df)
 
 #
 annotate_df <- data.frame(
-  x = c(100, -100),
-  y = 'Chicago',
+  x = c(-50, 80),
+  y = 'St. Louis',
   txt = c('Avoided\ndeaths', 'Additional\ndeaths'),
   region = 'MW'
 )
 
-p_bar <- ggplot(plot_df,aes(y = city, x = AN_med)) +
+p_bar2 <- ggplot(plot_df,aes(y = city, x = -AN_med)) +
   geom_vline(xintercept = 0, linetype = '11') +
-  geom_errorbar(aes(xmin = AN_lb, xmax = AN_ub), 
+  geom_errorbar(aes(xmin = -AN_lb, xmax = -AN_ub), 
                 width = 0.3,
                 linewidth = 0.25) +
-  geom_point(shape = 23, size =1.5, fill = 'pink', color = 'black') +
+  geom_point(shape = 23, size =1.5, color = 'black',
+             aes(fill = sig), show.legend = F) +
+  scale_fill_manual(values = c('white', 'purple')) +
   # mean as a dot
   # geom_point(aes(y = net_total_mean),
   #            colour = "black",
@@ -382,7 +345,89 @@ p_bar <- ggplot(plot_df,aes(y = city, x = AN_med)) +
   theme_classic() +
   labs(
     y    = NULL,
-    x    = "Change in annual deaths following\nremoval of Urban Heat Island\n(Observed - NoUHI)/Observed"
+    x    = "Change in annual deaths following\nremoval of Urban Heat Island"
+  ) +
+  #coord_cartesian(xlim = c(-50, 150)) +
+  geom_text(data = annotate_df,
+            aes(x = x, y = y, label = txt), size = 3,
+            color = 'grey', hjust = 0.1, vjust = 1) +
+  theme(axis.text.y = element_text(size = 6),
+        strip.background = element_blank(),
+        strip.text = element_text(face = 'bold'),
+        strip.placement = 'outside')
+
+print(p_bar2)
+
+# ---- Bar chart: net UHI‑attributable deaths with 95% CI --------------------
+
+# so you need a new denom
+total_temp_deaths <- city_totals_all %>%
+  filter(label == 'base') %>%
+  select(fips5, city_key, AN_med) %>%
+  rename(total_temp_deaths = AN_med)
+
+total_temp_deaths
+
+dim(total_temp_deaths)
+unique(total_temp_deaths$fips5)
+unique(plot_df$fips5)
+total_temp_deaths$fips5 == plot_df$fips5
+
+head(plot_df)
+
+plot_df2 <- dplyr::left_join(plot_df, total_temp_deaths)
+
+plot_df2$total_temp_deaths
+
+dim(plot_df)
+dim(plot_df2)
+
+head(plot_df2)
+
+total_temp_deaths
+
+dim(plot_df2)
+
+annotate_df <- data.frame(
+  x = c(10, -10)/100,
+  y = 'St. Louis',
+  txt = c('Additional\ndeaths', 'Avoided\ndeaths'),
+  region = 'MW'
+)
+
+head(plot_df)
+
+-plot_df2$AN_med/plot_df2$total_temp_deaths
+
+ggplot(plot_df2, aes(y = city, x = -AN_med/total_temp_deaths)) +
+  geom_vline(xintercept = 0, linetype = '11') +
+  geom_errorbar(aes(xmin = -AN_lb/total_temp_deaths, xmax = -AN_ub/total_temp_deaths), 
+                width = 0.3,
+                linewidth = 0.25) + 
+  geom_point(shape = 23, size =1.5, color = 'black',
+             aes(fill = sig), show.legend = F) +
+  scale_fill_manual(values = c('white', 'purple'))
+
+
+p_bar3 <- ggplot(plot_df2,aes(y = city, x = -AN_med/total_temp_deaths)) +
+  geom_vline(xintercept = 0, linetype = '11') +
+  geom_errorbar(aes(xmin = -AN_lb/total_temp_deaths, xmax = -AN_ub/total_temp_deaths), 
+                width = 0.3,
+                linewidth = 0.25) +
+  geom_point(shape = 23, size =1.5, color = 'black',
+             aes(fill = sig), show.legend = F) +
+  scale_fill_manual(values = c('white', 'purple')) +
+  # mean as a dot
+  # geom_point(aes(y = net_total_mean),
+  #            colour = "black",
+  #            size   = 1.8) +
+  facet_grid(region ~ ., scales = "free_y", space = 'free',
+             switch = 'y') +  # <-- facet by region (one column, many rows)
+  scale_x_continuous(labels = scales::percent) +
+  theme_classic() +
+  labs(
+    y    = NULL,
+    x    = "% Change in annual deaths following\nremoval of Urban Heat Island"
   ) +
   geom_text(data = annotate_df,
             aes(x = x, y = y, label = txt), size = 3,
@@ -392,11 +437,56 @@ p_bar <- ggplot(plot_df,aes(y = city, x = AN_med)) +
         strip.text = element_text(face = 'bold'),
         strip.placement = 'outside')
 
-print(p_bar)
+print(p_bar3)
 
-ggsave("UHI_49cities_net_AN_with_95CI_abs.png",
-       plot   = p_bar,
-       width  = 6,
-       height = 6,
+
+
+
+
+# 
+# library(patchwork)
+# 
+# p_bar1 + p_bar2
+
+ggsave("UHI_49cities.png",
+       plot   = p_bar3 + p_bar1 + p_bar2,
+       width  = 10,
+       height = 5.5,
        dpi    = 600)
 
+## ----------------------------------------------------------------------------
+
+##
+AN_df <- city_totals_all %>%
+  filter(label == 'diff') %>%
+  select(-AN_med, -AN_lb, -AN_ub, 
+         -cold_AN_ub, -cold_AN_med, -cold_AN_lb) %>%
+  mutate(city = reorder(city, -hot_AN_ub/(-1*total_deaths)),
+         sig = hot_AN_ub < 0 | hot_AN_lb > 0)
+
+
+ggplot(AN_df,aes(y = city, x = -hot_AN_med)) +
+  geom_vline(xintercept = 0, linetype = '11') +
+  geom_vline(xintercept = c(-25, -50, -75), linetype = '14') +
+  geom_errorbar(aes(xmin = -hot_AN_lb, xmax = -hot_AN_ub), 
+                width = 0.3,
+                linewidth = 0.25) +
+  geom_point(shape = 23, size =1.5, color = 'black',
+             aes(fill = sig), show.legend = F) +
+  scale_fill_manual(values = c('white', 'purple')) +
+  facet_grid(region ~ ., scales = "free_y", space = 'free',
+             switch = 'y') +  
+  theme_classic() +
+  labs(
+    y    = NULL,
+    x    = "Change in annual *heat-related* deaths following\nremoval of Urban Heat Island"
+  ) +
+  theme(axis.text.y = element_text(size = 6),
+        strip.background = element_blank(),
+        strip.text = element_text(face = 'bold'),
+        strip.placement = 'outside')
+
+ggsave("UHI_49cities_hot.png",
+       width  = 5,
+       height = 5.5,
+       dpi    = 600)

@@ -15,6 +15,24 @@ get_AN_comparison <- function(
     x_intercept,
     x_Boundary) {
   
+  # *******
+  # RRfit       = this_erf$rr
+  # RRlo        = this_erf$rr_lo
+  # RRhi        = this_erf$rr_hi
+  # date_vec    = sub_full_df$date
+  # deaths      = sub_full_df$daily_deaths
+  # MMT         = unique(this_erf$mmt)
+  # temp_base   = sub_full_df$tmean_obs
+  # temp_noUHI  = sub_full_df$tmean_noUHI
+  # x_values    = x_values
+  # x_fun       = x_fun
+  # x_degree    = x_degree
+  # x_cen       = x_cen
+  # x_knots     = x_knots
+  # x_intercept = x_intercept
+  # x_Boundary  = x_Boundary
+  # *********
+  
   # get logRR fit
   log_RRfit <- log(RRfit)
   
@@ -34,6 +52,7 @@ get_AN_comparison <- function(
   
   fit <- as.vector(newbasis %*% newcoef)
   head(cbind(fit, log_RRfit))
+  
   if(! cor(fit, log_RRfit)^2 > 0.99) {
     warning(paste0("cor is:", cor(fit, log_RRfit)^2))
   }
@@ -448,6 +467,15 @@ get_vcov_stan <- function(newcoef, newbasis, RRhigh, log_RRfit, ...) {
   # /////////////////////////////////////////////////////////////////////////////
   # =============================================================================
   
+  # *******
+  # newcoef = newcoef
+  # newbasis = newbasis
+  # RRhigh = RRhi
+  # log_RRfit = log_RRfit
+  # max_treedepth = 12
+  # refresh = 0
+  # ******
+  
   K = length(newcoef)
   
   ci.level = 0.95
@@ -461,28 +489,27 @@ get_vcov_stan <- function(newcoef, newbasis, RRhigh, log_RRfit, ...) {
     allfit = log_RRfit    
   )
   
-  # Set path to model
-  library(rstan)
-  library(cmdstanr)
-  library(shinystan)
-  
-  stan_model <- cmdstan_model("find_se.stan")
-  
+
   ## SLOWER SAMPLING
-  # xout1 <- stan_model$sample(
-  #   data = stan_data,
-  #   chains = 2,
-  #   parallel_chains = 2,
-  #   ...
-  # )
-  ##
+  ## but probably good to do at some point
+  xout1 <- stan_model$sample(
+    data = stan_data,
+    chains = 2,
+    parallel_chains = 2,
+    # show_messages = F,
+    # show_exceptions = F,
+    # refresh = 10,
+    ...
+  )
+  #
   
   ## FASTER !!
-  xout1 <- stan_model$variational(
-    data = stan_data,
-    refresh = 0,
-    show_messages = F
-  )
+  ## but sometimes fails
+  # xout1 <- stan_model$variational(
+  #   data = stan_data,
+  #   refresh = 0,
+  #   show_messages = F
+  # )
   ##
   
   # shinystan::launch_shinystan(xout1)
@@ -497,24 +524,22 @@ get_vcov_stan <- function(newcoef, newbasis, RRhigh, log_RRfit, ...) {
   draws_array <- xout1$draws()
   
   # Convert to data.frame (flattened, easier to use like extract())
-  draws_df <- posterior::as_draws_df(draws_array)
-  data.frame(head(draws_df))
-  
+  draws_df <- suppressWarnings(posterior::as_draws_df(draws_array))
+
   #
   
   
   # sick that seems to work
   library(tidyverse)
   
-  head(draws_df %>% select(starts_with("vcov_matrix")))
-  log_vcov_vector <- apply(draws_df %>% 
-                             select(starts_with("vcov_matrix")), 2, median)
+  # head(draws_df %>% select(starts_with("vcov_matrix")))
+  
+  log_vcov_vector <- suppressWarnings(apply(draws_df %>% 
+                             select(starts_with("vcov_matrix")), 2, median))
   
   
   test_vcov <- matrix(log_vcov_vector, byrow = F, ncol = K)
-  test_vcov
-  
+
   return(test_vcov)
-  
   
 }

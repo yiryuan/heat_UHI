@@ -1,6 +1,7 @@
 # ---- Read temperature data (urban vs reference) ----------------------------
 
-temp_raw <- readxl::read_excel("ghsl_uhii_1015.xlsx")
+temp_raw <- read_csv("data/ghsl_uhii.csv")
+head(temp_raw)
 
 req_cols <- c("City","urban_mean_temp","reference_mean_temp","date")
 stopifnot(all(req_cols %in% names(temp_raw)))
@@ -50,6 +51,7 @@ for(i in 1:n_cities) {
   if(x1$city[1] == 'Portland') {
     x1 <- x1 %>% filter(GHSL_ID == 4941)
   }
+  
   head(x1)
   
   # clean if there are more than one
