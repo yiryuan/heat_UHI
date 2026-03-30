@@ -1,5 +1,7 @@
 library(ggplot2)
 
+load("session.RData")
+
 annotate_df1 <- data.frame(
   x = c(2.3),
   y = 'Detroit',
@@ -25,14 +27,34 @@ ss <- temp_df %>%
 
 range(ss$med_diff)
 
-p1 <- ggplot(temp_df %>% left_join(city2fips)) + 
+plot_df_x <- temp_df %>% left_join(city2fips)
+
+plot_df_x_agg <- plot_df_x %>%
+  group_by(city_key) %>%
+  summarize(
+    .groups = 'keep',
+    med = median(tmean_obs - tmean_noUHI)
+  )
+
+plot_df_x <- plot_df_x %>% left_join(plot_df_x_agg)
+
+p1 <- ggplot(plot_df_x) + 
   annotate(geom = 'rect', xmin = Inf,xmax = 0,
            ymin = -Inf, ymax = Inf, fill = 'grey85') +
   geom_vline(xintercept = 0, color = 'black') +
+  geom_vline(xintercept = c(-5, -2.5), linetype = '44', color = 'grey',
+             alpha = 0.5, linewidth = 0.3) +
+  geom_vline(xintercept = c(5, 2.5), linetype = '44', color = 'white',
+             alpha = 0.5, linewidth = 0.3) +
   geom_boxplot(aes(y = reorder(city, tmean_obs - tmean_noUHI),
-                   x = tmean_obs - tmean_noUHI), outlier.fill = NA,
-               outlier.shape = 21)  +
-
+                   x = tmean_obs - tmean_noUHI,
+                   fill = med > 0), 
+               show.legend = F,
+               outlier.fill = NA,
+               outlier.shape = 21, linewidth = 0.3,
+               outlier.stroke = 0.2, outlier.size= 0.5)  +
+  scale_fill_manual(values = c(scales::muted('blue', l = 80, c= 100), 
+                               scales::muted('red', l = 80, c= 100))) +
   facet_grid(region ~ ., scales = "free_y", space = 'free',
              switch = 'y') +  
   theme_classic() +
@@ -40,10 +62,10 @@ p1 <- ggplot(temp_df %>% left_join(city2fips)) +
   labs(x = "Daily UHI Effect (°C)\n[City Temperature - Reference Temperature]",
        y = "City (Region)") +
   geom_label(data = annotate_df1, color = 'red',
-            aes(x = x, y = y, label = txt), size = 3,
+            aes(x = x, y = y, label = txt), size = 2,
              hjust = 0, vjust = 1) +
   geom_label(data = annotate_df2, color= 'blue',
-            aes(x = x, y = y, label = txt), size = 3,
+            aes(x = x, y = y, label = txt), size = 2,
              hjust = 0, vjust = 1) +
 
   theme(axis.text.y = element_text(size = 6),
@@ -56,7 +78,9 @@ p1
 dev.size()
 
 ggsave(paste0('uhi', ".png"),
-       width = 5.15, height = 5.55, scale = 1.0)
+       width  = 3.7,
+       height = 3.7,
+       dpi    = 600, scale = 1.2)
 
 # geocode cities
 library(tidyverse)

@@ -1,0 +1,50 @@
+region|city|med_str|range_str|pstar
+MW|Chicago|0.30|(0.15, 0.49)|*
+MW|Cleveland|0.19|(0.02, 0.36)|*
+MW|Detroit|0.42|(0.19, 0.62)|*
+MW|Milwaukee|0.25|(0.08, 0.49)|*
+MW|Minneapolis|0.14|(-0.04, 0.31)|*
+MW|St. Louis|0.10|(-0.06, 0.28)|*
+NE|Baltimore|0.37|(0.20, 0.55)|*
+NE|Boston|0.42|(0.22, 0.65)|*
+NE|New York City|0.50|(0.29, 0.81)|*
+NE|Philadelphia|0.33|(0.15, 0.53)|*
+NE|Pittsburgh|0.15|(0.04, 0.28)|*
+NE|Washington|0.76|(0.49, 1.04)|*
+NW|Portland|0.06|(-0.09, 0.18)|*
+NW|Seattle|0.17|(0.02, 0.32)|*
+NW|Spokane|0.22|(-0.03, 0.49)|*
+SE|Atlanta|0.82|(0.47, 1.17)|*
+SE|Louisville|0.47|(0.23, 0.94)|*
+SE|Miami|0.34|(0.18, 0.52)|*
+SE|Norfolk|0.11|(-0.08, 0.34)|*
+SE|Orlando|0.33|(0.14, 0.53)|*
+SE|Tampa|0.81|(0.55, 1.05)|*
+SGP|Arlington|-0.07|(-0.25, 0.15)|*
+SGP|Austin|-0.02|(-0.13, 0.11)|
+SGP|Dallas|0.25|(0.13, 0.40)|*
+SGP|Houston|0.30|(0.18, 0.46)|*
+SGP|San Antonio|0.04|(-0.10, 0.32)|*
+SGP|The Woodlands|-0.04|(-0.13, 0.10)|
+SGP|Tulsa|0.04|(-0.12, 0.21)|*
+SW|Boulder|0.01|(-0.38, 0.30)|
+SW|Colorado Springs|0.38|(0.09, 0.64)|*
+SW|Concord|0.32|(-0.17, 0.84)|*
+SW|Denver|0.38|(0.18, 0.56)|*
+SW|Escondido|0.04|(-0.29, 0.25)|
+SW|Hemet|0.07|(-0.16, 0.27)|*
+SW|Las Vegas|0.26|(0.04, 0.51)|*
+SW|Longmont|-0.13|(-0.68, 0.19)|*
+SW|Los Angeles|-0.20|(-0.64, 0.05)|*
+SW|Mesa|-0.18|(-0.45, 0.00)|*
+SW|Phoenix|-0.08|(-0.26, 0.06)|*
+SW|Poway|0.14|(-0.01, 0.30)|*
+SW|Riverside|-0.05|(-0.45, 0.23)|*
+SW|Sacramento|0.08|(-0.16, 0.27)|*
+SW|Salt Lake City|0.19|(-0.10, 0.40)|*
+SW|San Diego|-0.74|(-1.26, -0.25)|*
+SW|San Francisco|-0.07|(-0.60, 0.33)|*
+SW|Santa Barbara|0.08|(-0.28, 0.25)|
+SW|Simi Valley|0.28|(0.12, 0.47)|*
+SW|Thousand Oaks|0.26|(0.08, 0.65)|*
+SW|Tucson|0.22|(0.03, 0.42)|*

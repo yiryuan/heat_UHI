@@ -51,6 +51,7 @@ get_AN_comparison <- function(
   newcoef <- MASS::ginv(newbasis) %*% log_RRfit
   
   fit <- as.vector(newbasis %*% newcoef)
+  
   head(cbind(fit, log_RRfit))
   
   if(! cor(fit, log_RRfit)^2 > 0.99) {
@@ -490,26 +491,28 @@ get_vcov_stan <- function(newcoef, newbasis, RRhigh, log_RRfit, ...) {
   )
   
 
+  # stan_model <- cmdstan_model("find_se.stan")
+  
   ## SLOWER SAMPLING
   ## but probably good to do at some point
-  xout1 <- stan_model$sample(
-    data = stan_data,
-    chains = 2,
-    parallel_chains = 2,
-    # show_messages = F,
-    # show_exceptions = F,
-    # refresh = 10,
-    ...
-  )
+  # xout1 <- stan_model$sample(
+  #   data = stan_data,
+  #   chains = 2,
+  #   parallel_chains = 2,
+  #   # show_messages = F,
+  #   # show_exceptions = F,
+  #   # refresh = 10,
+  #   ...
+  # )
   #
   
   ## FASTER !!
   ## but sometimes fails
-  # xout1 <- stan_model$variational(
-  #   data = stan_data,
-  #   refresh = 0,
-  #   show_messages = F
-  # )
+  xout1 <- stan_model$variational(
+    data = stan_data,
+    refresh = 0,
+    show_messages = F
+  )
   ##
   
   # shinystan::launch_shinystan(xout1)

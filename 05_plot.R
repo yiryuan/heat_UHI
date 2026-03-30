@@ -1,6 +1,9 @@
 library(patchwork)
 library(readr)
 library(tidyverse)
+
+load("session.RData")
+
 city_totals_all <- read_csv("UHI_49cities_AN_with_95CI.csv")
 head(city_totals_all)
 all_city_keys <- unique(city_info$city_key)
@@ -32,7 +35,7 @@ for(kk in all_city_keys) {
     ggtitle('a. Deaths') +
     theme(axis.title = element_text(size = 10),
           title = element_text(size = 12))
-
+  
   ## *********************************
   ## *********************************
 
