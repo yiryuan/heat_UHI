@@ -1,4 +1,5 @@
 library(ggplot2)
+library(tidyverse)
 
 load("session.RData")
 
@@ -122,19 +123,19 @@ p2
 
 ggsave("cities.png")
 
-library(patchwork)
-
-layout <- c(
-  area(t = 1, l = 1, b = 3, r = 1),  # tall left plot
-  area(t = 1, l = 2, b = 1, r = 2),  # spacer above map
-  area(t = 2, l = 2, b = 2, r = 2),  # map centered vertically
-  area(t = 3, l = 2, b = 3, r = 2)   # spacer below map
-)
-
-p1 + ggtitle("a.") +
-  plot_spacer() + 
-  p2 + 
-  plot_spacer() +
-  plot_layout(design = layout, widths = c(0.45, 0.6))
+# library(patchwork)
+# 
+# layout <- c(
+#   area(t = 1, l = 1, b = 3, r = 1),  # tall left plot
+#   area(t = 1, l = 2, b = 1, r = 2),  # spacer above map
+#   area(t = 2, l = 2, b = 2, r = 2),  # map centered vertically
+#   area(t = 3, l = 2, b = 3, r = 2)   # spacer below map
+# )
+# 
+# p1 + ggtitle("a.") +
+#   plot_spacer() + 
+#   p2 + 
+#   plot_spacer() +
+#   plot_layout(design = layout, widths = c(0.45, 0.6))
 
 

@@ -318,22 +318,4 @@ p0 + plot_spacer() +
 
 
 
-# install.packages("magick")   # uncomment if needed
-library(magick)
 
-# settings
-img_dir <- "img/"
-out_pdf <- "combined_images.pdf"
-dpi     <- 300                 # choose 300–600 for print quality
-
-# collect PNGs (natural-ish order)
-pngs <- list.files(img_dir, pattern = ".png", full.names = TRUE)
-stopifnot(length(pngs) > 0)
-
-# read, fix transparency, set density, and join into a single object
-imgs <- image_read(pngs)
-# imgs <- image_background(imgs, "white", flatten = TRUE)   # avoid black/transparent backgrounds
-#imgs <- image_density(imgs, paste0(dpi, "x", dpi))        # set target print density
-
-# write: one PDF page per image (page sizes derived from pixels & density)
-image_write(image_join(imgs), path = out_pdf, format = "pdf")

@@ -217,6 +217,25 @@ ggsave("UHI_49cities_b.png",
        dpi    = 600)
 
 
+x1 <- p_bar3 + 
+  xlab("% Change in AN following\nremoval of UHI as a function of\ntemperature-attributable mortality") +
+  theme(axis.title.x = element_text(size = 10)) + 
+  ggtitle("a.")
+
+x2 <- p_bar1 + 
+  xlab("% Change in AN following\nremoval of UHI as a function of\ntotal mortality") +
+  theme(axis.title.x = element_text(size = 10)) + 
+  ggtitle("b.")
+
+
+
+ggsave("UHI_49cities_ab.png",
+       plot   = x1 + x2,
+       width  = 10 / 3 * 2,
+       height = 5.5,
+       dpi    = 600)
+
+
 ## ----------------------------------------------------------------------------
 
 ##

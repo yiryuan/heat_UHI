@@ -5,16 +5,17 @@ library(sf)
 #' ============================================================================
 
 xx <- read.csv("wang/city_dataset.csv")
-head(xx)
-unique(xx$Country_Name)
 US_cities <- subset(xx, Country_Name == "United States")
 
 # 684 cities in WANG
+# but they are not labeled
+# and some places have multiple points ... why
 dim(US_cities)
 US_cities_sf <- st_as_sf(US_cities, coords = c("X_1", "Y_1"), crs = 4326)
 
 library(ggplot2)
 ggplot(US_cities_sf) + geom_sf()
+US_cities_sf
 
 
 #' ============================================================================
@@ -25,34 +26,71 @@ ggplot(US_cities_sf) + geom_sf()
 ghsl <- read_sf("ghsl/ghsl_boundaries/ghsl_boundaries.shp")
 US_ghsl <- subset(ghsl, GC_CNT_GAD == "United States")
 US_ghsl <- st_make_valid(US_ghsl)
+rr <- which(US_ghsl$GC_UCN_MAI == "Minneapolis [Saint Paul]")
+US_ghsl$GC_UCN_MAI[rr] <- "Minneapolis"
+
+#' ============================================================================
+#' NIK cities - n = 49
+#' ============================================================================
+
+ll <- read.table("city_names.txt", sep = ",", header = T)
+names(ll) <- 'GC_UCN_MAI'
+
+NIK_ghsl <- subset(US_ghsl, GC_UCN_MAI %in% ll$GC_UCN_MAI)
+dim(NIK_ghsl) 
+
+ggplot(NIK_ghsl) + geom_sf()
+
+city_names <- ll$GC_UCN_MAI
+write.table(sort(city_names), "city_names.txt", quote = F, row.names = F)
+
+#' ============================================================================
+#' GUB
+#' ============================================================================
+
+
+
+#' ============================================================================
+#' COMPARE
+#' ============================================================================
 
 # intersection. it
-local_int <- st_intersection(US_cities_sf, US_ghsl)
-dim(local_int)
-dim(US_cities_sf)
-dim(US_ghsl)
+library(terra)
 
-sort(local_int$GC_UCN_MAI)
+##
+sf_local_int <- st_intersection(US_cities_sf, US_ghsl)
+dim(sf_local_int)
+# n = 153
 
-which(local_int$GC_UCN_MAI == "Atlanta")
+##
+x <- terra::vect(US_cities_sf)
+y <- terra::vect(US_ghsl)
+terra_local_int <- terra::intersect(x, y)
+dim(terra_local_int)
+# n = 153
 
-city_names <- read.table("city_names.txt", sep = ",", header = T)$x
-city_names
+sort(unique(terra_local_int$GC_UCN_MAI))
 
-rr <- which(local_int$GC_UCN_MAI %in% city_names)
+## These are the ones that are missing
+rr <- which(!city_names %in% terra_local_int$GC_UCN_MAI)
+city_names[rr]
 
-xzy <- local_int[rr, c('CityID', 'fid', 'ID_UC_G0', 'urbanArea', 
+## subset to the ones that exist
+rr <- which(sf_local_int$GC_UCN_MAI %in% city_names)
+rr
+##
+
+xzy <- sf_local_int[rr, c('CityID', 'fid', 'ID_UC_G0', 'urbanArea', 
                  'GC_UCN_MAI' ,   'GC_CNT_GAD',
                  'UHI_intensity_heat', 'UHI_intensity_cold')]
 
 xzy <- xzy %>% st_drop_geometry()
 dim(xzy)
-
-ll <- read.table("city_names.txt", sep = ",", header = T)
-names(ll) <- 'GC_UCN_MAI'
+subset(xzy, GC_UCN_MAI == 'New York City')
 
 library(tidyverse)
 ll <- ll %>% left_join(xzy)
+ll
 dim(ll)
 
 ll <- ll %>% 
@@ -73,7 +111,34 @@ names(yy_long)[4] <- 'wang_value'
 names(yy_long)[1] <- 'city'
 names(yy_long)[3] <- 'season'
 
-xx_season$paper = NULL
+#
+load("session.RData")
+
+# range of medians
+plot_df_x <- temp_df %>% left_join(city2fips)
+
+plot_df_x_agg_season <- plot_df_x %>%
+  mutate(month = month(date),
+         season = ifelse(month %in% c(12,1,2), "Winter", 
+                         ifelse(month %in% c(6:8), "Summer", "OTHER"))) %>%
+  group_by(city_key, region, city, season) %>%
+  summarize(
+    .groups = 'keep',
+    med = median(tmean_obs - tmean_noUHI),
+    q25 = quantile(tmean_obs - tmean_noUHI, 0.25),
+    q75 = quantile(tmean_obs - tmean_noUHI, 0.75),
+    tt = wilcox.test(tmean_obs - tmean_noUHI)$p.value,
+    pstar = ifelse(tt < 0.05, "*", "")
+  )
+
+xx_season <- plot_df_x_agg_season %>% 
+  mutate(range_str = paste0("(", sprintf(q25, fmt = "%1.2f"), ", ", 
+                            sprintf(q75, fmt = "%1.2f"), ")"),
+         med_str = sprintf("%1.2f", med)) %>%
+  ungroup() %>%
+  select(
+    season, region, city, med) %>%
+  arrange(region, city)
 
 head(xx_season)
 head(yy_long)
@@ -82,53 +147,44 @@ jj <- xx_season %>% left_join(yy_long) %>% filter(season != 'OTHER')
 
 head(jj)
 
-jj$med_str <- as.numeric(jj$med_str)
 
 jj <- jj  %>%
   group_by(city, season) %>%
   mutate(
     rat = ifelse(wang_value < 0, 0.01, wang_value) /
-      ifelse(med_str < 0, 0.01, med_str),
-    maxv = max(wang_value, med_str)
-  )
+      ifelse(med < 0, 0.01, med),
+    maxv = max(wang_value, med)
+  ) 
 
 jj
 
-# ggplot(jj) + 
-#   geom_segment(aes(x = med_str, xend = wang_value, 
-#                    y = reorder(city, -rat), yend = reorder(city, -rat))) +
-#   # geom_label(aes(x = med_str, y = city, label = med_str), size = 2) +
-#   # geom_label(aes(x = wang_value, y = city, 
-#   #                label = sprintf("%1.2f", wang_value)),
-#   #            size = 2) +
-#   geom_point(aes(x = med_str, y = reorder(city, -rat)), 
-#              size = 2, shape = 21, fill = 'white',
-#              show.legend = T) +
-#   geom_point(aes(x = wang_value,
-#                  y = reorder(city, -rat)), 
-#              shape = 22, fill = 'white',
-#              size = 2, show.legend = T) +
-#   geom_text(aes(x = maxv + 0.7, y = reorder(city, -rat), 
-#                  label = sprintf("%1.0fx", rat)),
-#              size = 2, color = 'red') +
-#   facet_grid(region ~ season, scales = "free_y", space = 'free',
-#              switch = 'y')
+## city factor
+jj_sort <- jj %>% filter(season == 'Summer') %>% 
+  mutate(maxv = ifelse(is.na(maxv), 0, maxv)) %>%
+  arrange(-maxv)
+jj$city_fct = factor(jj$city, levels = jj_sort$city,
+                     ordered = T)
+head(jj)
 
+## plot
 ggplot(jj) + 
-  geom_segment(aes(x = med_str, xend = wang_value, 
-                   y = reorder(city, -rat), yend = reorder(city, -rat))) +
+  geom_vline(xintercept = 0, linewidth = 0.5, linetype = '11') +
+  geom_segment(aes(x = med, xend = wang_value, 
+                   y = city_fct, 
+                   yend = city_fct), 
+               linetype = 'solid', linewidth = 0.5) +
   
-  geom_point(aes(x = med_str, 
-                 y = reorder(city, -rat),
+  geom_point(aes(x = med, 
+                 y = city_fct,
                  shape = "Current estimate"),   # <-- fake label
-             size = 2, fill = 'white') +
+             size = 2, fill = 'grey50') +
   
   geom_point(aes(x = wang_value,
-                 y = reorder(city, -rat),
-                 shape = "Wang et. al"), # <-- fake label
+                 y = city_fct,
+                 shape = "Wang et. al (2025)"), # <-- fake label
              size = 2, fill = 'white') +
   
-  geom_text(aes(x = maxv + 0.7, y = reorder(city, -rat), 
+  geom_text(aes(x = maxv + 1, y = city_fct, 
                 label = sprintf("%1.0fx", rat)),
             size = 2, color = 'red') +
   
@@ -136,14 +192,20 @@ ggplot(jj) +
              switch = 'y') +
   
   scale_shape_manual(
-    name = "Legend",   # title
+    name = "Source",   # title
     values = c("Current estimate" = 21,
-               "Wang et. al" = 22)
-  )
+               "Wang et. al (2025)" = 22)
+  ) +
+  labs(x = "Daily UHI Effect (°C)\n[City - Reference]",
+       y = "City (Region)") + 
+  theme(strip.background = element_blank(),
+        strip.text = element_text(face = 'bold'),
+        strip.placement = 'outside',
+        legend.position = 'bottom')
 
 ggsave(paste0('uhi_comp', ".png"),
-       width  = 7,
-       height = 5.5,
+       width  = 4,
+       height = 6,
        dpi    = 600, scale = 1.2)
 
 # write.table(yy, "wang.txt", sep = "|", quote = F, row.names = F)
