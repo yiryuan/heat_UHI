@@ -1,0 +1,148 @@
+GHSL_ID,buffer,uhii,City,State,Country,Region
+784,10,0.08155519177904225,Santa Barbara,California,United States,Southwest
+784,30,0.08155519177904225,Santa Barbara,California,United States,Southwest
+784,50,0.0633828299454624,Santa Barbara,California,United States,Southwest
+1461,10,-0.03759682405932274,San Francisco,California,United States,Southwest
+1461,30,0.08391529472385972,San Francisco,California,United States,Southwest
+1461,50,0.09326507557271047,San Francisco,California,United States,Southwest
+1748,10,0.23337296134108154,Thousand Oaks,California,United States,Southwest
+1748,30,0.019761454648248744,Thousand Oaks,California,United States,Southwest
+1748,50,-0.15108151971408645,Thousand Oaks,California,United States,Southwest
+1923,10,0.2881470576368308,Simi Valley,California,United States,Southwest
+1923,30,0.3322709815482021,Simi Valley,California,United States,Southwest
+1923,50,0.31380496750879416,Simi Valley,California,United States,Southwest
+2007,10,-0.1433781173592461,Los Angeles,California,United States,Southwest
+2007,30,-0.0726258374740949,Los Angeles,California,United States,Southwest
+2007,50,-0.14085027924553462,Los Angeles,California,United States,Southwest
+2246,10,0.2735577416886388,Concord,California,United States,Southwest
+2246,30,0.4170393654896971,Concord,California,United States,Southwest
+2246,50,0.4167479915891201,Concord,California,United States,Southwest
+2471,10,-0.5304360128957892,San Diego,California,United States,Southwest
+2471,30,-0.41664355808398135,San Diego,California,United States,Southwest
+2471,50,-0.5077992489211152,San Diego,California,United States,Southwest
+2735,10,0.005036119679985518,Poway,California,United States,Southwest
+2735,30,-0.18988977332936674,Poway,California,United States,Southwest
+2735,50,-0.2612041877530533,Poway,California,United States,Southwest
+3045,10,-0.12902342471826866,Escondido,California,United States,Southwest
+3045,30,-0.1918542960865306,Escondido,California,United States,Southwest
+3045,50,-0.5875814889197457,Escondido,California,United States,Southwest
+3273,10,-0.023986910247389304,Riverside,California,United States,Southwest
+3273,30,-0.25655813148816975,Riverside,California,United States,Southwest
+3273,50,-0.18077359299436946,Riverside,California,United States,Southwest
+4092,10,0.27990432220958184,Sacramento,California,United States,Southwest
+4092,30,0.15237786484887827,Sacramento,California,United States,Southwest
+4092,50,0.20841172559809706,Sacramento,California,United States,Southwest
+4172,10,-0.09579659686798259,Hemet,California,United States,Southwest
+4172,30,0.16489848312819433,Hemet,California,United States,Southwest
+4172,50,0.21159387036029642,Hemet,California,United States,Southwest
+4625,10,0.4472490125361759,Las Vegas,Nevada,United States,Southwest
+4625,30,0.4472490125361759,Las Vegas,Nevada,United States,Southwest
+4625,50,0.4472490125361759,Las Vegas,Nevada,United States,Southwest
+4699,10,-0.10648874089743288,Phoenix,Arizona,United States,Southwest
+4699,30,-0.24611495037571096,Phoenix,Arizona,United States,Southwest
+4699,50,-0.14676484848197724,Phoenix,Arizona,United States,Southwest
+4736,10,-0.24659842238123808,Mesa,Arizona,United States,Southwest
+4736,30,-0.24678489516118773,Mesa,Arizona,United States,Southwest
+4736,50,-0.1676405575276796,Mesa,Arizona,United States,Southwest
+4843,10,0.209776925998705,Tucson,Arizona,United States,Southwest
+4843,30,0.21479484887499378,Tucson,Arizona,United States,Southwest
+4843,50,0.21479484887499378,Tucson,Arizona,United States,Southwest
+4941,10,0.1029038952492396,Portland,Oregon,United States,Northwest
+4941,30,0.1029038952492396,Portland,Oregon,United States,Northwest
+4941,50,0.1326048446173309,Portland,Oregon,United States,Northwest
+5098,10,0.21582710131867522,Seattle,Washington,United States,Northwest
+5098,30,0.2118322866666018,Seattle,Washington,United States,Northwest
+5098,50,0.2118322866666018,Seattle,Washington,United States,Northwest
+5377,10,0.2670274548928271,Salt Lake City,Utah,United States,Southwest
+5377,30,0.3230105030930608,Salt Lake City,Utah,United States,Southwest
+5377,50,0.43670374099736886,Salt Lake City,Utah,United States,Southwest
+5688,10,0.2657768347351368,Spokane,Washington,United States,Northwest
+5688,30,0.2657768347351368,Spokane,Washington,United States,Northwest
+5688,50,0.2657768347351368,Spokane,Washington,United States,Northwest
+5794,10,0.045708079810309776,San Antonio,Texas,United States,Southern Great Plains
+5794,30,0.05842168407503756,San Antonio,Texas,United States,Southern Great Plains
+5794,50,0.05842168407503756,San Antonio,Texas,United States,Southern Great Plains
+5913,10,0.31820342306045934,Colorado Springs,Colorado,United States,Southwest
+5913,30,0.31820342306045934,Colorado Springs,Colorado,United States,Southwest
+5913,50,0.31820342306045934,Colorado Springs,Colorado,United States,Southwest
+5932,10,0.3376387307783659,Denver,Colorado,United States,Southwest
+5932,30,0.5860323666138668,Denver,Colorado,United States,Southwest
+5932,50,0.7457838211482661,Denver,Colorado,United States,Southwest
+5951,10,0.013753487015877752,Austin,Texas,United States,Southern Great Plains
+5951,30,0.03612064969634865,Austin,Texas,United States,Southern Great Plains
+5951,50,0.03612064969634865,Austin,Texas,United States,Southern Great Plains
+5988,10,0.06797172614918967,Boulder,Colorado,United States,Southwest
+5988,30,0.18581035397442047,Boulder,Colorado,United States,Southwest
+5988,50,0.31624092162917083,Boulder,Colorado,United States,Southwest
+6006,10,-0.22103098867695747,Longmont,Colorado,United States,Southwest
+6006,30,-0.5146121532020844,Longmont,Colorado,United States,Southwest
+6006,50,-0.3869828323553275,Longmont,Colorado,United States,Southwest
+6167,10,0.2889832072053604,Houston,Texas,United States,Southern Great Plains
+6167,30,0.3931020310536857,Houston,Texas,United States,Southern Great Plains
+6167,50,0.3931020310536857,Houston,Texas,United States,Southern Great Plains
+6269,10,0.05912232177953314,Arlington,Texas,United States,Southern Great Plains
+6269,30,0.07944738688127373,Arlington,Texas,United States,Southern Great Plains
+6269,50,0.14799364750096977,Arlington,Texas,United States,Southern Great Plains
+6285,10,0.012684106212422996,The Woodlands,Texas,United States,Southern Great Plains
+6285,30,-0.08069605419589365,The Woodlands,Texas,United States,Southern Great Plains
+6285,50,-0.12531396370360426,The Woodlands,Texas,United States,Southern Great Plains
+6397,10,0.3666884145156484,Dallas,Texas,United States,Southern Great Plains
+6397,30,0.30997660194084276,Dallas,Texas,United States,Southern Great Plains
+6397,50,0.1627051943018556,Dallas,Texas,United States,Southern Great Plains
+6577,10,0.07599793521150544,Tulsa,Oklahoma,United States,Southern Great Plains
+6577,30,0.07599793521150544,Tulsa,Oklahoma,United States,Southern Great Plains
+6577,50,0.07599793521150544,Tulsa,Oklahoma,United States,Southern Great Plains
+6876,10,0.14358607586767547,St. Louis,Missouri,United States,Midwest
+6876,30,0.16539437904181398,St. Louis,Missouri,United States,Midwest
+6876,50,0.17662742913186147,St. Louis,Missouri,United States,Midwest
+7012,10,0.7127223879246802,Tampa,Florida,United States,Southeast
+7012,30,0.5429390099972426,Tampa,Florida,United States,Southeast
+7012,50,0.5810010143403712,Tampa,Florida,United States,Southeast
+7168,10,0.42441723201857684,Miami,Florida,United States,Southeast
+7168,30,0.5709020403994458,Miami,Florida,United States,Southeast
+7168,50,0.6454255710061751,Miami,Florida,United States,Southeast
+7181,10,0.15774926202660522,Minneapolis [Saint Paul],Minnesota,United States,Midwest
+7181,30,0.15774926202660522,Minneapolis [Saint Paul],Minnesota,United States,Midwest
+7181,50,0.15774926202660522,Minneapolis [Saint Paul],Minnesota,United States,Midwest
+7219,10,0.7767211635955977,Atlanta,Georgia,United States,Southeast
+7219,30,0.9153601416941299,Atlanta,Georgia,United States,Southeast
+7219,50,0.9053901913572968,Atlanta,Georgia,United States,Southeast
+7243,10,0.34902722604143044,Orlando,Florida,United States,Southeast
+7243,30,0.38168679724110355,Orlando,Florida,United States,Southeast
+7243,50,0.3738529317714505,Orlando,Florida,United States,Southeast
+7424,10,0.49881654099055694,Louisville,Kentucky,United States,Southeast
+7424,30,0.49881654099055694,Louisville,Kentucky,United States,Southeast
+7424,50,0.49881654099055694,Louisville,Kentucky,United States,Southeast
+7532,10,0.30608759097203997,Chicago,Illinois,United States,Midwest
+7532,30,0.4209984241053535,Chicago,Illinois,United States,Midwest
+7532,50,0.43502107669277756,Chicago,Illinois,United States,Midwest
+7611,10,0.22896375579765194,Milwaukee,Wisconsin,United States,Midwest
+7611,30,0.15899714778261093,Milwaukee,Wisconsin,United States,Midwest
+7611,50,0.13649581379302,Milwaukee,Wisconsin,United States,Midwest
+7784,10,0.46446695271051597,Detroit,Michigan,United States,Midwest
+7784,30,0.4517819813266083,Detroit,Michigan,United States,Midwest
+7784,50,0.45424215103908194,Detroit,Michigan,United States,Midwest
+7833,10,0.19010539712199837,Cleveland,Ohio,United States,Midwest
+7833,30,0.17627891801999018,Cleveland,Ohio,United States,Midwest
+7833,50,0.13924138471007358,Cleveland,Ohio,United States,Midwest
+7847,10,0.1556863423140003,Pittsburgh,Pennsylvania,United States,Northeast
+7847,30,0.1556863423140003,Pittsburgh,Pennsylvania,United States,Northeast
+7847,50,0.1556863423140003,Pittsburgh,Pennsylvania,United States,Northeast
+7882,10,0.21213135359112023,Norfolk,Virginia,United States,Southeast
+7882,30,0.19811437699491163,Norfolk,Virginia,United States,Southeast
+7882,50,0.19216840744489572,Norfolk,Virginia,United States,Southeast
+7910,10,0.7821884618615149,Washington,District Of Columbia,United States,Northeast
+7910,30,0.8295959367533419,Washington,District Of Columbia,United States,Northeast
+7910,50,0.8534333046902116,Washington,District Of Columbia,United States,Northeast
+7959,10,0.37790367959855375,Baltimore,Maryland,United States,Northeast
+7959,30,0.33633762299677317,Baltimore,Maryland,United States,Northeast
+7959,50,0.33016164986427243,Baltimore,Maryland,United States,Northeast
+8029,10,0.38337425514622714,Philadelphia,Pennsylvania,United States,Northeast
+8029,30,0.2890473653925407,Philadelphia,Pennsylvania,United States,Northeast
+8029,50,0.3697262358458073,Philadelphia,Pennsylvania,United States,Northeast
+8099,10,0.549485732378058,New York City,New York,United States,Northeast
+8099,30,0.5473612864190747,New York City,New York,United States,Northeast
+8099,50,0.5511939290085934,New York City,New York,United States,Northeast
+8255,10,0.402215692748948,Boston,Massachusetts,United States,Northeast
+8255,30,0.607161854545728,Boston,Massachusetts,United States,Northeast
+8255,50,0.5981150949703036,Boston,Massachusetts,United States,Northeast
