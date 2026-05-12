@@ -153,6 +153,7 @@ jj <- jj  %>%
   mutate(
     rat = ifelse(wang_value < 0, 0.01, wang_value) /
       ifelse(med < 0, 0.01, med),
+    rat = ifelse(rat < 10, "", ifelse(rat > 100, ">100x", ">10x")),
     maxv = max(wang_value, med)
   ) 
 
@@ -196,7 +197,7 @@ ggplot(jj) +
     values = c("Current estimate" = 21,
                "Wang et. al (2025)" = 22)
   ) +
-  labs(x = "Daily UHI Effect (°C)\n[City - Reference]",
+  labs(x = "Daily UHI Intensity (°C)\n[City - Reference]",
        y = "City (Region)") + 
   theme(strip.background = element_blank(),
         strip.text = element_text(face = 'bold'),
