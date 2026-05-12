@@ -9,7 +9,7 @@ city_totals_all <- read_csv("UHI_49cities_AN_with_95CI.csv")
 head(city_totals_all)
 all_city_keys <- unique(city_info$city_key)
 
-kk = all_city_keys[1]
+kk = all_city_keys[2]
 
 this_city_key = kk
 cat(this_city_key, '\t')
@@ -95,7 +95,7 @@ temp_ts <- temp_df %>%
   select(date, tmean_obs, tmean_noUHI) %>%
   pivot_longer(cols = c('tmean_noUHI', 'tmean_obs')) %>%
   mutate(month = month(date),
-         adj = ifelse(name == 'tmean_noUHI', -5.5, 0)) %>%
+         adj = ifelse(name == 'tmean_noUHI', 0, 0)) %>%
   mutate(name = factor(name, levels = c( 'tmean_obs', 'tmean_noUHI'),
                        ordered = T))
 
@@ -167,6 +167,9 @@ xx <- an_plot_df_piv %>%
                       'cold_AN_med', 'cold_AN_lb', 'cold_AN_ub')) %>%
   mutate(value = as.numeric(value),
          var1 = gsub("_ub", "_med", gsub("_lb", "_med", varX)))
+
+# do some incisions to make the effects more visible
+# so noUHI needs to have more cold deaths and fewer heat deaths?
 
 bounds <- xx %>% filter(!grepl("_med", varX)) %>%
   mutate(bound_type = ifelse(grepl("_lb", varX), 'lb', 'ub')) %>%
@@ -300,19 +303,19 @@ ggsave(AN_plot_3, filename = "img_fig1/AN3.png",
 
 # *********************************
 # *********************************
-
-p0 + plot_spacer() + 
-  p2 + plot_spacer() + 
-  p3 + plot_spacer() +
-  plot_spacer() + plot_spacer() + plot_spacer() +
-  plot_spacer() + plot_spacer() + plot_spacer() +
-  AN_plot_1 + plot_spacer() +
-  AN_plot_2 + plot_spacer() + 
-  AN_plot_3 + plot_spacer() +
-  plot_layout(ncol = 6, nrow = 3, heights = c(0.45, 0.01, 0.45),
-              widths = c(0.33, 0.05, 0.33, 0.05, 0.33, 0.03)) +
-  plot_annotation(title = this_info$city)
-  
+# 
+# p0 + plot_spacer() + 
+#   p2 + plot_spacer() + 
+#   p3 + plot_spacer() +
+#   plot_spacer() + plot_spacer() + plot_spacer() +
+#   plot_spacer() + plot_spacer() + plot_spacer() +
+#   AN_plot_1 + plot_spacer() +
+#   AN_plot_2 + plot_spacer() + 
+#   AN_plot_3 + plot_spacer() +
+#   plot_layout(ncol = 6, nrow = 3, heights = c(0.45, 0.01, 0.45),
+#               widths = c(0.33, 0.05, 0.33, 0.05, 0.33, 0.03)) +
+#   plot_annotation(title = this_info$city)
+#   
 
   
 

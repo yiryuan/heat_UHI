@@ -1,3 +1,5 @@
+library(tidyverse)
+library(patchwork)
 # ---- Bar chart: net UHI‑attributable deaths with 95% CI --------------------
 load("session.RData")
 city_totals_all <- read_csv("UHI_49cities_AN_with_95CI.csv")
@@ -21,10 +23,10 @@ p_bar1 <- ggplot(plot_df,aes(y = city, x = -AN_med/total_deaths)) +
   annotate(geom = 'rect', xmin = Inf,xmax = 0,
            ymin = -Inf, ymax = Inf, fill = 'grey85') +
   geom_vline(xintercept = 0, linetype = '11') +
-  geom_vline(xintercept = c(-5)/1000, linetype = '44', color = 'grey',
+  geom_vline(xintercept = c(-7.5, -5, -2.5)/1000, linetype = '44', color = 'grey',
              alpha = 0.5, linewidth = 0.2) +
-  geom_vline(xintercept = c(5, 10)/1000, linetype = '44', color = 'white',
-             alpha = 0.5, linewidth = 0.2) +
+  geom_vline(xintercept = c(2.5, 5, 7.5, 10)/1000, linetype = '44', color = 'white',
+             alpha = 0.5, linewidth = 0.4) +
   geom_errorbar(aes(xmin = -AN_lb/total_deaths, xmax = -AN_ub/total_deaths), 
                 width = 0.3,
                 linewidth = 0.25) +
@@ -153,10 +155,10 @@ p_bar3 <- ggplot(plot_df2,aes(y = city, x = -AN_med/total_temp_deaths)) +
   annotate(geom = 'rect', xmin = Inf,xmax = 0,
            ymin = -Inf, ymax = Inf, fill = 'grey85') +
   geom_vline(xintercept = 0, linetype = '11') +
-  geom_vline(xintercept = c(-10)/100, linetype = '44', color = 'grey',
+  geom_vline(xintercept = c(-15, -10, -5)/100, linetype = '44', color = 'grey',
              alpha = 0.5, linewidth = 0.2) +
-  geom_vline(xintercept = c(10, 20, 30)/100, linetype = '44', color = 'white',
-             alpha = 0.5, linewidth = 0.2) +
+  geom_vline(xintercept = c(5, 10, 15, 20, 25, 30)/100, linetype = '44', color = 'white',
+             alpha = 0.5, linewidth = 0.4) +
   geom_errorbar(aes(xmin = -AN_lb/total_temp_deaths, xmax = -AN_ub/total_temp_deaths), 
                 width = 0.3,
                 linewidth = 0.25) +
@@ -228,6 +230,7 @@ x2 <- p_bar1 +
   ggtitle("b.")
 
 
+x1 + x2
 
 ggsave("UHI_49cities_ab.png",
        plot   = x1 + x2,
@@ -239,36 +242,36 @@ ggsave("UHI_49cities_ab.png",
 ## ----------------------------------------------------------------------------
 
 ##
-AN_df <- city_totals_all %>%
-  filter(label == 'diff') %>%
-  select(-AN_med, -AN_lb, -AN_ub, 
-         -cold_AN_ub, -cold_AN_med, -cold_AN_lb) %>%
-  mutate(city = reorder(city, -hot_AN_ub/(-1*total_deaths)),
-         sig = hot_AN_ub < 0 | hot_AN_lb > 0)
-
-
-ggplot(AN_df,aes(y = city, x = -hot_AN_med)) +
-  geom_vline(xintercept = 0, linetype = '11') +
-  geom_vline(xintercept = c(-25, -50, -75), linetype = '14') +
-  geom_errorbar(aes(xmin = -hot_AN_lb, xmax = -hot_AN_ub), 
-                width = 0.3,
-                linewidth = 0.25) +
-  geom_point(shape = 23, size =1.5, color = 'black',
-             aes(fill = sig), show.legend = F) +
-  scale_fill_manual(values = c('white', 'purple')) +
-  facet_grid(region ~ ., scales = "free_y", space = 'free',
-             switch = 'y') +  
-  theme_classic() +
-  labs(
-    y    = NULL,
-    x    = "Change in annual *heat-related* deaths following\nremoval of Urban Heat Island"
-  ) +
-  theme(axis.text.y = element_text(size = 6),
-        strip.background = element_blank(),
-        strip.text = element_text(face = 'bold'),
-        strip.placement = 'outside')
-
-ggsave("UHI_49cities_hot.png",
-       width  = 5,
-       height = 5.5,
-       dpi    = 600)
+# AN_df <- city_totals_all %>%
+#   filter(label == 'diff') %>%
+#   select(-AN_med, -AN_lb, -AN_ub, 
+#          -cold_AN_ub, -cold_AN_med, -cold_AN_lb) %>%
+#   mutate(city = reorder(city, -hot_AN_ub/(-1*total_deaths)),
+#          sig = hot_AN_ub < 0 | hot_AN_lb > 0)
+# 
+# 
+# ggplot(AN_df,aes(y = city, x = -hot_AN_med)) +
+#   geom_vline(xintercept = 0, linetype = '11') +
+#   geom_vline(xintercept = c(-25, -50, -75), linetype = '14') +
+#   geom_errorbar(aes(xmin = -hot_AN_lb, xmax = -hot_AN_ub), 
+#                 width = 0.3,
+#                 linewidth = 0.25) +
+#   geom_point(shape = 23, size =1.5, color = 'black',
+#              aes(fill = sig), show.legend = F) +
+#   scale_fill_manual(values = c('white', 'purple')) +
+#   facet_grid(region ~ ., scales = "free_y", space = 'free',
+#              switch = 'y') +  
+#   theme_classic() +
+#   labs(
+#     y    = NULL,
+#     x    = "Change in annual *heat-related* deaths following\nremoval of Urban Heat Island"
+#   ) +
+#   theme(axis.text.y = element_text(size = 6),
+#         strip.background = element_blank(),
+#         strip.text = element_text(face = 'bold'),
+#         strip.placement = 'outside')
+# 
+# ggsave("UHI_49cities_hot.png",
+#        width  = 5,
+#        height = 5.5,
+#        dpi    = 600)
