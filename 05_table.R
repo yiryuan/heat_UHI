@@ -38,7 +38,7 @@ plot_df_x_agg <- plot_df_x %>%
     q25 = quantile(tmean_obs - tmean_noUHI, 0.25),
     q75 = quantile(tmean_obs - tmean_noUHI, 0.75),
     tt = wilcox.test(tmean_obs - tmean_noUHI)$p.value,
-    pstar = ifelse(tt < 0.05, "*", "")
+    pstar = tt
   )
 
 # plot_df_x_agg
@@ -130,3 +130,121 @@ xx_season <- plot_df_x_agg_season %>%
   arrange(region, city)
 
 write.table(xx_season, "tb1_season.csv", sep = "|", quote = F, row.names = F)
+
+#################################
+# finally we want to compare seasons to eachother
+# basically answering the question, is summer different than winter
+
+plot_df_x_agg_season2 <- plot_df_x %>%
+  mutate(month = month(date),
+         season = ifelse(month %in% c(12,1,2), "Winter", 
+                         ifelse(month %in% c(6:8), "Summer", "OTHER")))
+
+all_cities <- unique(plot_df_x_agg_season2$city_key)
+oo_l <- vector("list", length(all_cities))
+
+for(i in 1:length(all_cities)) {
+  
+  # i = 1
+  this_city <- all_cities[i]
+  
+  # winter
+  ww <- subset(plot_df_x_agg_season2, city_key == this_city &
+                 season == 'Winter', select = c('tmean_obs', 'tmean_noUHI'))
+  ww_UHI = ww$tmean_obs - ww$tmean_noUHI
+  
+  # summer
+  ss <- subset(plot_df_x_agg_season2, city_key == this_city &
+                 season == 'Summer', select = c('tmean_obs', 'tmean_noUHI'))
+  ss_UHI = ss$tmean_obs - ss$tmean_noUHI
+  
+  # not the difference, just two vectors
+  tt = wilcox.test(ww_UHI, ss_UHI)$p.value
+  
+  # plot just for a sanity check
+  # plot_df <- rbind(data.frame(x = ss_UHI, season = 'Summer'),
+  #                  data.frame(x = ww_UHI, season = 'Winter'))
+  
+  plot_df <- data.frame(summer_UHI = median(ss_UHI), 
+                   winter_UHI = median(ww_UHI))
+
+  plot_df$tt = tt
+  plot_df$city_key = this_city
+  plot_df$city = subset(plot_df_x_agg_season2, city_key == this_city)$city[1]
+  plot_df$region = subset(plot_df_x_agg_season2, city_key == this_city)$region[1]
+  
+  oo_l[[i]] <- plot_df
+}
+
+oo_df <- do.call(rbind, oo_l)
+
+x2 <- oo_df %>% arrange(region)
+
+write.table(x2, "tb1_season2.csv", sep = "|", quote = F, row.names = F)
+
+
+# reg
+# p1 <- ggplot(oo_df %>% filter(region == 'MW')) +
+#   theme_classic() + 
+#   geom_vline(xintercept = 0, linetype = '11') +
+#   geom_density(aes(x = x, color = season)) +
+#   labs(x = 'UHI intensity [City - Reference] (C)') +
+#   facet_wrap(~city, ncol = 7) +
+#   theme(strip.background = element_blank()) + 
+#   ggtitle("a. MW")
+# 
+# p1 
+# 
+# p2 <- ggplot(oo_df %>% filter(region == 'NE')) +
+#   theme_classic() + 
+#   geom_vline(xintercept = 0, linetype = '11') +
+#   geom_density(aes(x = x, color = season)) +
+#   labs(x = 'UHI intensity [City - Reference] (C)') +
+#   facet_wrap(~city, ncol = 7) +
+#   theme(strip.background = element_blank())+ 
+#   ggtitle("b. NE")
+# 
+# p2
+# 
+# p3 <- ggplot(oo_df %>% filter(region == 'NW')) +
+#   theme_classic() + 
+#   geom_vline(xintercept = 0, linetype = '11') +
+#   geom_density(aes(x = x, color = season)) +
+#   labs(x = 'UHI intensity [City - Reference] (C)') +
+#   facet_wrap(~city, ncol = 7) +
+#   theme(strip.background = element_blank())+ 
+#   ggtitle("c. NW")
+# 
+# p3
+# 
+# p4 <- ggplot(oo_df %>% filter(region == 'SE')) +
+#   theme_classic() + 
+#   geom_vline(xintercept = 0, linetype = '11') +
+#   geom_density(aes(x = x, color = season)) +
+#   labs(x = 'UHI intensity [City - Reference] (C)') +
+#   facet_wrap(~city, ncol = 7) +
+#   theme(strip.background = element_blank())+ 
+#   ggtitle("d. SE")
+# 
+# p5 <- ggplot(oo_df %>% filter(region == 'SGP')) +
+#   theme_classic() + 
+#   geom_vline(xintercept = 0, linetype = '11') +
+#   geom_density(aes(x = x, color = season)) +
+#   labs(x = 'UHI intensity [City - Reference] (C)') +
+#   facet_wrap(~city, ncol = 7) +
+#   theme(strip.background = element_blank())+ 
+#   ggtitle("e. SGP")
+# 
+# p6 <- ggplot(oo_df %>% filter(region == 'SGP')) +
+#   theme_classic() + 
+#   geom_vline(xintercept = 0, linetype = '11') +
+#   geom_density(aes(x = x, color = season)) +
+#   labs(x = 'UHI intensity [City - Reference] (C)') +
+#   facet_wrap(~city, ncol = 7) +
+#   theme(strip.background = element_blank())+ 
+#   ggtitle("e. SGP")
+# 
+# library(patchwork)
+# p1 / p2 / p3
+# 
+# 

@@ -8,9 +8,11 @@ data {
 }
 
 parameters {
-  //vector[P] log_vcov_vector;
+  
+  // vector[P] log_vcov_vector;
   // https://discourse.mc-stan.org/t/recommended-prior-for-covariance-matrix/2635/2
   // https://discourse.mc-stan.org/t/prior-for-a-covariance-matrix/16226
+  
   // seems like i should do the LKJ distribution
   // we recommend using the LKJ distribution and it’s cholesky decomposition
   // https://stla.github.io/stlapblog/posts/StanLKJprior.html
