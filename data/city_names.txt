@@ -1,0 +1,50 @@
+x
+Arlington
+Atlanta
+Austin
+Baltimore
+Boston
+Boulder
+Chicago
+Cleveland
+Colorado Springs
+Concord
+Dallas
+Denver
+Detroit
+Escondido
+Hemet
+Houston
+Las Vegas
+Longmont
+Los Angeles
+Louisville
+Mesa
+Miami
+Milwaukee
+Minneapolis
+New York City
+Norfolk
+Orlando
+Philadelphia
+Phoenix
+Pittsburgh
+Portland
+Poway
+Riverside
+Sacramento
+Salt Lake City
+San Antonio
+San Diego
+San Francisco
+Santa Barbara
+Seattle
+Simi Valley
+Spokane
+St. Louis
+Tampa
+The Woodlands
+Thousand Oaks
+Tucson
+Tulsa
+Washington

@@ -22,7 +22,7 @@ library(rstan)
 library(cmdstanr)
 library(shinystan)
 
-stan_model <- cmdstan_model("find_se.stan")
+stan_model <- cmdstan_model("stan/find_se.stan")
 
 #' ============================================================================
 #' ////////////////////////////////////////////////////////////////////////////
@@ -30,18 +30,16 @@ stan_model <- cmdstan_model("find_se.stan")
 #' ////////////////////////////////////////////////////////////////////////////
 #' ============================================================================
 
-source("02_readCityErfs.R")
-source("03_readTemp.R")
-source("04_readMortality.R")
+source("R/00_functions.R")
+source("R/02_readCityErfs.R")
+source("R/03_readTemp.R")
+source("R/04_readMortality.R")
 
 #' ============================================================================
 #' ////////////////////////////////////////////////////////////////////////////
 #' get AF
 #' ////////////////////////////////////////////////////////////////////////////
 #' ============================================================================
-
-# 
-source("00_functions.R")
 
 get_AN_city <- function(i) {
   
@@ -252,7 +250,7 @@ set.seed(12346)
 
 # get_AN_city("portland", "41051")
 nn = nrow(city_info)
-nn = 1
+# nn = 1
 results_list <- lapply(1:nn, function(i) {
   get_AN_city(i)
 })
@@ -263,8 +261,8 @@ new_erfs_all      <- purrr::map_dfr(results_list, "new_erf")
 city_totals_all  <- purrr::map_dfr(results_list, "city_totals")
 
 # Optional: save the summary table for later use
-readr::write_csv(new_erfs_all, "efs_all.csv")
-readr::write_csv(city_totals_all, "UHI_49cities_AN_with_95CI.csv")
+readr::write_csv(new_erfs_all, "outputs/efs_all.csv")
+readr::write_csv(city_totals_all, "outputs/UHI_49cities_AN_with_95CI.csv")
 
-save(list = objects(), file= 'session.RData')
+save(list = objects(), file= 'outputs/session.RData')
 
