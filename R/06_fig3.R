@@ -23,7 +23,7 @@ US_cities_sf
 #' ============================================================================
 
 # compare to ghsl 
-ghsl <- read_sf("data/ghsl/ghsl_boundaries/ghsl_boundaries.shp")
+ghsl <- readRDS("data/ghsl/ghsl.RDS")
 US_ghsl <- subset(ghsl, GC_CNT_GAD == "United States")
 US_ghsl <- st_make_valid(US_ghsl)
 rr <- which(US_ghsl$GC_UCN_MAI == "Minneapolis [Saint Paul]")
@@ -163,6 +163,7 @@ jj
 jj_sort <- jj %>% filter(season == 'Summer') %>% 
   mutate(maxv = ifelse(is.na(maxv), 0, maxv)) %>%
   arrange(-maxv)
+
 jj$city_fct = factor(jj$city, levels = jj_sort$city,
                      ordered = T)
 head(jj)
@@ -186,7 +187,7 @@ ggplot(jj) +
              size = 2, fill = 'white') +
   
   geom_text(aes(x = maxv + 1, y = city_fct, 
-                label = sprintf("%1.0fx", rat)),
+                label = rat),
             size = 2, color = 'red') +
   
   facet_grid(region ~ season, scales = "free_y", space = 'free',
