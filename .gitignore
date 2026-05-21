@@ -1,13 +1,3 @@
 .Rproj.user
 .Rhistory
-.RData
 .DS_Store
-img
-*.pdf
-img_fig1/*
-ghsl/*
-*.png
-gub/
-overlap/*
-wang/nogithub/*
-ARCHIVE/

@@ -148,7 +148,7 @@ print(mmt_df,n = 50)
 
 # ---- Read ERF files (one CSV per city, recentered to MMT) ------------------
 
-erf_dir <- "data/extracted_erf"
+erf_dir <- "Python/Recentered_to_MMT/"
 
 
 read_erf_for_city <- function(erf_city_name, city_label, city_key) {
