@@ -153,11 +153,15 @@ if(! cor(fit, log_RRfit)^2 > 0.99) {
 library(rstan)
 library(cmdstanr)
 library(shinystan)
+library(tidyr)
 
-stan_model <- cmdstan_model("find_se.stan")
+stan_model <- cmdstan_model("stan/find_se.stan")
 
-source("00_functions.R")
-##
+source("R/00_functions.R")
+
+## sometimes this fails because of unstable draw
+## just repeat a few times until it passes, future versions
+## will get this to be more stable
 test_vcov <- get_vcov_stan(newcoef = newcoef, 
                                newbasis = newbasis, 
                                RRhigh = RRhi, 
@@ -216,6 +220,8 @@ p1 <- ggplot(plot_df,
   theme_classic() + 
   geom_ribbon(aes(fill = model), alpha = 0.2, show.legend = T) + 
   geom_line(aes(color = model), show.legend = T)
+
+p1
 
 # =============================================================================
 # /////////////////////////////////////////////////////////////////////////////
@@ -283,5 +289,5 @@ p2 <- ggplot(plot_df) + theme_classic2() +
 library(patchwork)
 p1 + theme(legend.position = 'inside') + p2
 
-ggsave("test2.png", width = 7.5, height = 4, 
+ggsave("validation/bayes_validation/AN_RSME.png", width = 7.5, height = 4, 
        scale = 1.3, dpi = 600)
