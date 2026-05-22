@@ -102,7 +102,7 @@ xx <- plot_df_x_agg %>%
   region, city, med_str, range_str, pstar) %>%
   arrange(region, city)
 
-write.table(xx, "tb1.csv", sep = "|", quote = F, row.names = F)
+write.table(xx, "outputs/tb1.csv", sep = "|", quote = F, row.names = F)
 
 #################################
 
