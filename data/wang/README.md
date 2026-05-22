@@ -1,3 +1,5 @@
+Copied from https://github.com/Wangshasha929/urban-heat
+
 #Data information#
 
 city_boundary_shapefiles: Provides urban boundary vector data for 3,280 cities as of 2018. The original data is sourced from the global urban boundary dataset.
