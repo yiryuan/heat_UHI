@@ -1,0 +1,336 @@
+---
+title: "UHII"
+output:
+  pdf_document:
+    toc: true
+    number_sections: true
+---
+
+# Setup
+
+Load libraries and functions.
+
+```{r setup, echo = FALSE}
+library(tidyverse)
+library(terra)
+library(tidyterra)
+library(sf)
+library(ggspatial)
+library(data.table)
+library(CrowdQCplus) # devtools::install_github("dafenner/CrowdQCplus")
+
+for (script in list.files(path = "R", pattern = "*.[Rr]", full.names = TRUE)) {
+  source(script)
+}
+```
+
+# Datasets
+
+## ghsl_boundaries
+
+Urban area boundaries, from the Global Human Settlement Layer, doi:10.1080/17538947.2024.2390454
+
+```{r ghsl_boundaries}
+# Sys.setenv(PROJ_LIB = "/opt/homebrew/Cellar/proj/<set version here>/share/proj")
+ghsl_boundaries <- terra::vect("data/ghsl_boundaries.geojson")
+```
+
+## madis_stations
+
+Weather station names and locations, from NCEP Meteorological Assimilation Data Ingest System https://madis.ncep.noaa.gov/
+
+```{r madis_stations}
+madis_stations <- readr::read_csv(
+  "data/madis_stations.csv", 
+  col_types = cols(
+    station_ID = col_character(),
+    station_name = col_character(),
+    lat = col_number(), 
+    lon = col_number(),
+    elevation = col_number()
+  )
+)
+```
+
+## madis_points
+
+A terra::SpatVector representation of weather station locations for
+use in geospatial processing.
+
+```{r}
+madis_points <- madis_stations |>
+  terra::vect(crs = crs(ghsl_boundaries))
+```
+
+## madis_near_water
+
+Weather stations within 100m of water.
+
+```{r}
+madis_near_water <- read_csv(
+  "data/madis_near_water.csv", 
+  col_types = cols(
+    station_ID = col_character(), 
+    near_water = col_logical()
+  )
+)
+```
+
+## madis_ghsl
+
+Association between weather stations and GHSL urban areas
+
+```{r madis_ghsl}
+madis_ghsl <- terra::intersect(madis_points, ghsl_boundaries) |>
+  terra::centroids() |>
+  as.data.frame(geom = "XY") |>
+  mutate(
+    # Stations in buffers will have buffer > 0
+    buffer = 0
+  ) |>
+  select(
+    station_ID,
+    GHSL_ID = ID_UC_G0,
+    lat = y,
+    lon = x,
+    # City and Country are for human convenience
+    City = GC_UCN_MAI,
+    Country = GC_CNT_GAD,
+    buffer,
+    elevation
+  )
+```
+
+## madis_no_ghsl
+
+Weather stations outside any urban area
+
+```{r}
+madis_no_ghsl <- madis_points |>
+  anti_join(
+    madis_ghsl,
+    by = join_by(station_ID)
+  )
+```
+
+## madis_ghsl_and_buffers
+
+Association between weather stations and urban areas, and between
+weather stations non in any urban area but in the 10km buffers of
+urban areas.
+
+Note that a station can be associated with only one urban area, but
+may be associated with the buffers of multiple urban areas, so a station
+may appear multiple times in this dataset.
+
+```{r madis_ghsl_and_buffers}
+madis_ghsl_and_buffers <- lapply(1:length(ghsl_boundaries), \(i) {
+  matching_points <- ghsl_boundaries[i, ] |>
+    # Performance note:
+    # Buffering runs at about 500 polygons/second
+    terra::buffer(width = 10 * 1000) |>
+    terra::intersect(madis_no_ghsl, y = _)
+  if (length(matching_points) > 0) {
+    matching_points |>
+      as.data.frame(geom = "XY") |>
+      mutate(
+        buffer = 10
+      ) |>
+      select(
+        station_ID,
+        GHSL_ID = ID_UC_G0,
+        lat = y,
+        lon = x,
+        City = GC_UCN_MAI,
+        Country = GC_CNT_GAD,
+        buffer,
+        elevation
+      )
+  } # else nothing
+}) |>
+  # Combine all stations into a single data.frame
+  do.call(
+    bind_rows,
+    args = _
+  ) |>
+  # Add in the madis stations in GHSL urban areas
+  bind_rows(
+    madis_ghsl
+  )
+```
+
+# Map of Stations
+
+```{r}
+aoi <- ghsl_boundaries |>
+  filter(ID_UC_G0 == 8255)
+
+aoi_10km <- aoi |>
+    terra::buffer(10 * 1000)
+
+basemap_area <- terra::ext(aoi_10km) |>
+  terra::vect(crs = crs(aoi_10km))
+    
+basemap_web <- basemap_area |>
+  terra::project(crs("epsg:3857")) |> # webmercator CRS
+  sf::st_as_sf()
+    
+# For zoom levels, see:
+# https://wiki.openstreetmap.org/wiki/Zoom_levels
+basemap <- maptiles::get_tiles(
+  basemap_web,
+  provider = "CartoDB.VoyagerNoLabels",
+  zoom = 10, # large metropolitan area
+  crop = TRUE
+)
+
+stations_aoi <- madis_ghsl_and_buffers |>
+    filter(GHSL_ID == 8255) |>
+    filter(buffer <= 10) |>
+    group_by(station_ID) |>
+    slice_head(n = 1) |>
+    ungroup() |>
+    terra::vect(crs = crs(ghsl_boundaries))
+
+ggplot() +
+    geom_spatraster_rgb(data = basemap) +
+    geom_spatvector(
+      data = aoi,
+      aes(color = "Urban"),
+      linewidth = 0.75,
+      fill = "transparent"
+    ) +
+    geom_spatvector(
+      data = aoi_10km,
+      aes(color = "Reference"),
+      linewidth = 0.75,
+      fill = "transparent"
+    )  +
+    geom_spatvector(
+      data = stations_aoi,
+      aes(color = "Weather Station"),
+      size = 1
+    ) +
+    scale_color_manual(
+      name = "Legend",
+      values = c(
+        "Urban" = "blue",
+        "Reference" = "red",
+        "Weather Station" = "black"
+      )
+    ) +
+    coord_sf() +
+    theme_bw() +
+    theme(axis.text.x = element_text(angle = -30, hjust = 0)) +
+    annotation_scale(
+      location = "br",
+      pad_x = unit(0.45, "cm"),
+      pad_y = unit(0.08, "cm")
+    ) +
+  annotation_north_arrow(
+      location = "tr",
+      width = unit(0.75, "cm"),
+      pad_x = unit(-0.15, "cm"),
+      pad_y = unit(0.5, "cm"),
+      style = north_arrow_minimal,
+      which_north = "true"
+    ) +
+  ggtitle("Map of Boston Weather Stations")
+```
+
+# UHII Computation
+
+## Daily Mean Temperature
+
+For each GHSL urban area, compute daily mean station temperature inside
+the area and within each buffer.
+
+This is done in three steps:
+
+1. Run CrowdQC+ on all stations associated with an urban area.
+2. Determine the median elevation of stations in the urban area
+   that pass QC. This is the target elevation for laspe rate adjustment.
+3. Compute the daily mean of station temperatures in each buffer
+   of the urban area.
+
+Performance note: madis_data_cqcp_for_ghsl() runs the CrowdQC+ checks
+on all stations associated with a given urban area, for all time, all
+at once. This can take several minutes per urban area.
+
+```{r}
+ghsl_ids <- madis_ghsl |>
+  distinct(GHSL_ID) |>
+  pull(GHSL_ID)
+
+ghsl_mean_temp <- lapply(ghsl_ids, \(ghsl_id) {
+  madis_data_cqcp <- madis_data_cqcp_for_ghsl(
+    madis_ghsl_and_buffers,
+    madis_near_water, ghsl_id
+  )
+
+  if (!is.null(madis_data_cqcp)) {
+    median_elevation <- ghsl_elevation(madis_ghsl, madis_data_cqcp, ghsl_id)
+    mean_temp(madis_ghsl_and_buffers, madis_data_cqcp, ghsl_id, median_elevation)
+  }
+}) |>
+  do.call(
+    bind_rows,
+    args = _
+  )
+```
+
+```{r plot ghsl_mean_temp}
+ghsl_mean_temp |>
+  filter(GHSL_ID == 8255) |> # Boston, MA, USA
+  mutate(
+    Location = if_else(buffer == 0, "Urban", "Reference"),
+    Month = lubridate::month(date, label = TRUE, abbr = TRUE),
+    # Group is for geom_boxplot()'s benefit
+    group = paste0(GHSL_ID, "_", buffer, "_", Month)
+  ) |>
+  ggplot(aes(Month, avg_temp, fill = Location)) +
+  geom_boxplot(aes(group = group), outlier.size = 0.1) +
+  theme_bw() +
+  ggtitle("Daily Mean Temperature for Boston, 2023") +
+  ylab("Mean Temperature (°C)")
+```
+## Daily UHII
+
+```{r ghsl_uhii}
+ghsl_uhii <- ghsl_mean_temp |>
+  filter(buffer > 0) |>
+  left_join(
+    ghsl_mean_temp |>
+      filter(buffer == 0) |>
+      select(
+        GHSL_ID, date,
+        ghsl_min_temp = min_temp,
+        ghsl_avg_temp = avg_temp,
+        ghsl_max_temp = max_temp
+      ),
+    by = join_by(GHSL_ID, date)
+  ) |>
+  mutate(
+    uhii_max = ghsl_max_temp - max_temp,
+    uhii_avg = ghsl_avg_temp - avg_temp,
+    uhii_min = ghsl_min_temp - min_temp
+  )
+```
+
+
+```{r plot ghsl_uhii}
+ghsl_uhii |>
+  filter(GHSL_ID == 8255) |> # Boston, MA, USA
+  mutate(
+    Month = lubridate::month(date, label = TRUE, abbr = TRUE),
+    # Group is for geom_boxplot()'s benefit
+    group = paste0(GHSL_ID, "_", buffer, "_", Month)
+  ) |>
+  ggplot(aes(Month, uhii_avg)) +
+  geom_boxplot(aes(group = group), outlier.size = 0.1) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "black") +
+  theme_bw() +
+  ggtitle("Daily Mean UHII for Boston, 2023") +
+  ylab("UHII (°C)")
+```
+
