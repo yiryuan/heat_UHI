@@ -128,20 +128,6 @@ if(! cor(fit, log_RRfit)^2 > 0.99) {
   warning(paste0("cor is:", cor(fit, log_RRfit)^2))
 }
 
-# try a few options for getting vcov
-
-# test_vcov_psd <- get_vcov_fisher(newbasis, newcoef)
-# 
-# test_vcov_psd <- get_vcov_ridge(RRhigh = RRhi, RRlow = RRlo, newbasis)
-# 
-# test_vcov_psd <- get_vcov_nloptr(RRfit = RRfit, RRhigh = RRhi, RRlow = RRlo,
-#                                  newbasis = newbasis)
-# 
-# test_vcov_psd <- get_vcov_nloptr(RRfit = RRfit, RRhigh = RRhi, RRlow = RRlo,
-#                                  newbasis = newbasis)
-
-
-
 # =============================================================================
 # /////////////////////////////////////////////////////////////////////////////
 # Get the VCOV
