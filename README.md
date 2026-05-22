@@ -6,5 +6,5 @@ The folders are organized as such:
 -   Python -- contains Python script that extracts ERFs from SVG files
 -   stan -- contains STAN code for the finding variance covariance matrices from RR data
 -   validation -- contains scripts for validation efforts
--   data -- data files: GHSL, CDC mortality, UHI data
+-   data -- data files: GHSL, CDC mortality, code and example for creating UHI data
 -   outputs -- R code outputs
