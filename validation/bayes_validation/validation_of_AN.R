@@ -105,17 +105,6 @@ newbasis <- scale(newbasis, center = basiscen, scale = FALSE)
 # get logRR fit
 log_RRfit <- log(RRfit)
 
-# get a recentered basis
-origbasis <- onebasis(x = x_values, fun = x_fun, knots = x_knots,
-                      degree = x_degree, intercept = x_intercept,
-                      Boundary.knots = x_Boundary)
-
-basiscen <- onebasis(x = x_cen, fun = x_fun, knots = x_knots,
-                     degree = x_degree, intercept = x_intercept,
-                     Boundary.knots = x_Boundary)
-
-newbasis <- scale(origbasis, center = basiscen, scale = FALSE)
-
 # get coefficients
 newcoef <- MASS::ginv(newbasis) %*% log_RRfit
 
