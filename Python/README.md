@@ -23,7 +23,3 @@ Python/
 3. `Recentered_PNG/` contains re-created or diagnostic PNG figures used to visually check extraction quality.
 
 4. `Recentered_to_MMT/` contains the re-centered CSV outputs used in downstream UHI mortality calculations.
-
-## Notes
-
-The extracted ERF coordinates are digitized approximations from published figure panels, not original model estimates from Gasparrini et al.
