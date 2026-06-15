@@ -1,8 +1,9 @@
-# Image validation for ERF extraction
+# Validation of ERF extraction and MMT re-centering
 
 This folder contains the image-based validation workflow for the ERF extraction and MMT re-centering pipeline.
 
 The final manuscript validation focuses on the re-centered extraction results.
+
 
 ## Relationship to the main ERF pipeline
 
