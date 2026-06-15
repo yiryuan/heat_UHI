@@ -1,4 +1,4 @@
-# Minimal Python requirements for Python/Python_Codes_ERFS
+# Minimal Python requirements for the ERF extraction workflow
 # Tested with Python 3.9+.
 #
 # These are intentionally broader than a full conda freeze so that the

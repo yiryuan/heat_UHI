@@ -275,7 +275,7 @@ def main() -> None:
         "--base-dir",
         default=Path(__file__).resolve().parent,
         type=Path,
-        help="Path to Python_Codes_ERFS folder.",
+        help="Path to the Python workflow folder.",
     )
 
     parser.add_argument(
