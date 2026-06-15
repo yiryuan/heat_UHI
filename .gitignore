@@ -11,9 +11,6 @@
 city_plots/
 scenario_outputs/
 
-# Generated figures
-*.png
-
 # Large exports
 *.xlsx
 *.tsv
@@ -25,9 +22,6 @@ check.rmd
 chek_ghui.r
 week1.rmd
 week2.rmd
-
-# Pipeline outputs
-data/heat_UHI/Python/Python_Codes_ERFS/out/
 
 # Python
 __pycache__/
