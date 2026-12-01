@@ -22,7 +22,8 @@ library(rstan)
 library(cmdstanr)
 library(shinystan)
 
-stan_model <- cmdstan_model("stan/find_se.stan")
+# make sure it compiles on your system
+stan_model <- cmdstan_model("stan/find_se.stan", force_recompile = T)
 
 #' ============================================================================
 #' ////////////////////////////////////////////////////////////////////////////
@@ -237,7 +238,9 @@ get_AN_city <- function(i) {
   # output
   list(
     new_erf     = new_erf,
-    city_totals = all_out
+    city_totals = all_out,
+    xcoef = AN_comparison$xcoef,
+    xvcov = AN_comparison$xvcov
   )
   
 }
@@ -246,7 +249,7 @@ get_AN_city <- function(i) {
 
 # this should be robust to seed
 set.seed(12345)
-set.seed(12346)
+#set.seed(12346)
 
 # get_AN_city("portland", "41051")
 nn = nrow(city_info)
@@ -254,8 +257,6 @@ nn = nrow(city_info)
 results_list <- lapply(1:nn, function(i) {
   get_AN_city(i)
 })
-
-results_df <- do.call(rbind, results_list)
 
 new_erfs_all      <- purrr::map_dfr(results_list, "new_erf")
 city_totals_all  <- purrr::map_dfr(results_list, "city_totals")

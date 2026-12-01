@@ -148,7 +148,7 @@ print(mmt_df,n = 50)
 
 # ---- Read ERF files (one CSV per city, recentered to MMT) ------------------
 
-erf_dir <- "Python/Recentered_to_MMT/"
+erf_dir <- "Python/out/final"
 
 
 read_erf_for_city <- function(erf_city_name, city_label, city_key) {
@@ -163,15 +163,23 @@ read_erf_for_city <- function(erf_city_name, city_label, city_key) {
   
   cat(erf_city_name, '\t')
   
-  file_path <- file.path(erf_dir, 
-                         paste0(erf_city_name, "_recentered_to_MMT.csv"))
-  
-  if (!file.exists(file_path)) {
-    stop("ERF file not found: ", file_path)
-  }
+  file_path <- file.path(paste0(erf_dir, "/erf_recentered_study_cities.csv"))
   
   erf_raw <- readr::read_csv(file_path, show_col_types = FALSE)
   head(erf_raw)
+  
+  # fix MNM
+  rr <- which(erf_raw$city == 'Minneapolis St. Paul')
+  erf_raw$city[rr] <- 'Minneapolis'
+  
+  # subset
+  erf_raw <- subset(erf_raw, city == erf_city_name)
+  head(erf_raw)
+  
+  if (nrow(erf_raw) == 0) {
+    print(erf_city_name)
+    stop("ERF file not found: ", file_path)
+  }
   
   # slightly adjusted the cleaning
   erf_raw$temp <- round(erf_raw$temp, 3)
@@ -267,4 +275,4 @@ erfs_list <- purrr::map(seq_len(nrow(city_info)), function(i) {
 })
 
 erfs <- bind_rows(erfs_list)
-
+head(erfs)

@@ -180,6 +180,8 @@ get_AN_comparison <- function(
   return(list(base = AN_base_metrics, 
               noUHI = AN_noUHI_metrics, 
               diff = AN_diff_metrics,
+              xcoef = newcoef,
+              xvcov = test_vcov_psd,
               plot_df_test = plot_df_test))
   
 }
